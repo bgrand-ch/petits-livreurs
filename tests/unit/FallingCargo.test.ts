@@ -57,12 +57,35 @@ describe('FallingCargo (cargo may tumble off, never a failure)', () => {
     expect(cargo.fallen).toHaveLength(0);
   });
 
-  it('leaves a missed item to the reserve: the order is still fully delivered', () => {
+  it('shows a passed item again farther on, never right by the truck', () => {
     const inventory = loaded();
     const cargo = new FallingCargo(config);
     cross(cargo, inventory, 5);
-    const events = cargo.update(1 / 60, { segmentId: 'b', pathLength: 40, previousS: 0, drive: drive(0.1, 3), hazards: [] }, inventory);
-    expect(events.map((e) => e.type)).toEqual(['missed']);
+    const item = cargo.fallen[0]!;
+    // Passing beside it: it shows up again ahead, on the same road.
+    const passed = cargo.update(1 / 60, { segmentId: 'a', pathLength: 60, previousS: item.s - 0.1, drive: drive(item.s + 0.1, 3, -item.lateral), hazards: [] }, inventory);
+    expect(passed.map((e) => e.type)).toEqual(['missed', 'reappeared']);
+    expect(cargo.fallen[0]!.s).toBeCloseTo(item.s + 0.1 + config.dropAhead);
+    // Left behind on another road: it shows up again on the new road.
+    const next = cargo.update(1 / 60, { segmentId: 'b', pathLength: 40, previousS: 0, drive: drive(0.1, 3), hazards: [] }, inventory);
+    expect(next.map((e) => e.type)).toEqual(['missed', 'reappeared']);
+    expect(cargo.fallen[0]!.segmentId).toBe('b');
+  });
+
+  it('waits for the next road when the end of this one is too close', () => {
+    const inventory = loaded();
+    const cargo = new FallingCargo(config);
+    const events = cargo.update(1 / 60, { segmentId: 'a', pathLength: 14, previousS: 9.9, drive: drive(10.1, 5), hazards: [hole] }, inventory);
+    expect(events.map((e) => e.type)).toEqual(['bump', 'fell']);
+    expect(cargo.fallen).toHaveLength(0);
+    cargo.update(1 / 60, { segmentId: 'b', pathLength: 40, previousS: 0, drive: drive(0.1, 3), hazards: [] }, inventory);
+    expect(cargo.fallen[0]!.s).toBeGreaterThanOrEqual(0.1 + config.dropMinAhead);
+  });
+
+  it('never needs the item picked up: the reserve completes the order at the shop', () => {
+    const inventory = loaded();
+    const cargo = new FallingCargo(config);
+    cross(cargo, inventory, 5);
     while (inventory.deliverNext() !== null);
     expect(inventory.isDelivered()).toBe(true);
   });

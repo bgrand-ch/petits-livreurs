@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { DRIVING } from '../../src/config/driving';
 import { GAMEPLAY } from '../../src/config/gameplay';
 import { laneOffsets } from '../../src/game/driving/AssistedSteering';
-import { ROUTES, LEVEL_IDS } from '../../src/config/levels';
+import { ROUTES, LEVEL_IDS, VEHICLE_LEVELS, routeFor, type LevelId } from '../../src/config/levels';
+import { AMBIANCES, type Ambiance } from '../../src/config/models';
 import { WORLD } from '../../src/config/world';
 import type { RoadPath } from '../../src/game/driving/RoadPath';
+import type { SceneryItem } from '../../src/game/mission/Mission';
 import { distance, headingOf, type Vec2 } from '../../src/game/driving/vec2';
 import { successors, type RoadNetwork } from '../../src/game/navigation/RoadNetwork';
-import { RouteGenerator, type RouteSpec } from '../../src/game/route/RouteGenerator';
+import { railwayGround, RouteGenerator, type RouteSpec } from '../../src/game/route/RouteGenerator';
 import { seededRandom } from './helpers';
 
 /** Bends tighter than this make the vehicle swing faster than the camera may turn (GDD §31). */
@@ -32,11 +34,12 @@ function tightestRadius(path: RoadPath): number {
   return worst === 0 ? Infinity : 1 / worst;
 }
 
-const spec = (vehicle: 'truck' | 'train', level: 1 | 2 | 3): RouteSpec => ({
+const spec = (vehicle: 'truck' | 'train', level: LevelId, tourWith?: 'lollipop'): RouteSpec => ({
   vehicle,
-  recipe: ROUTES[vehicle][level],
+  recipe: routeFor(vehicle, level),
   destinationSign: 'iceCream',
-  otherSigns: ['cake', 'apple', 'redFlower'],
+  otherSigns: ['croissant', 'apple', 'redFlower'],
+  ...(tourWith ? { tourWith } : {}),
 });
 
 function samples(path: RoadPath, step = 1): Vec2[] {
@@ -109,13 +112,35 @@ function checkLiveRoad(network: RoadNetwork, context: string): void {
     }
   }
 
-  // An animal keeps its own space: no tree, log or bush stands on or against it.
-  for (const id of ids) {
-    const scenery = network.segment(id).scenery ?? [];
-    for (const animal of scenery.filter((item) => item.kind === 'animal')) {
-      for (const other of scenery) {
-        if (other !== animal && distance(other.at, animal.at) < WORLD.sceneryGap.animal - 1e-6) expect.fail(`${context}: ${other.kind} against the animal of ${id}`);
-      }
+  // Nothing stands on or in anything else, across the whole live road (pieces are neighbours at
+  // joins and forks): no animal half in a tree, no bush in a house.
+  const all = ids.flatMap((id) => (network.segment(id).scenery ?? []).map((item) => ({ id, item })));
+  const gapOf = (a: string, b: string): number => {
+    const gap = WORLD.sceneryGap;
+    if (a === 'house' || b === 'house') return gap.house;
+    if (a === 'patch' || b === 'patch') return gap.patch;
+    if (a === 'animal' || b === 'animal' || a === 'surprise' || b === 'surprise') return gap.animal;
+    if (a === 'decor' || b === 'decor') return gap.decor;
+    return gap.tree;
+  };
+  for (let i = 0; i < all.length; i++) {
+    for (let j = i + 1; j < all.length; j++) {
+      const a = all[i]!;
+      const b = all[j]!;
+      if (distance(a.item.at, b.item.at) < gapOf(a.item.kind, b.item.kind) - 1e-6) expect.fail(`${context}: ${a.item.kind} of ${a.id} overlaps ${b.item.kind} of ${b.id}`);
+    }
+  }
+  // The village spots around the depot stay free of roads and scenery while the depot is there
+  // (the village belongs to the depot: it is hidden once the start road is gone).
+  const depotLive = ids.some((id) => distance(network.path(id).pointAt(0), { x: 0, z: 0 }) < 0.01);
+  for (const spot of depotLive ? Object.values(WORLD.village.spots) : []) {
+    for (const { id, item } of all) expect(distance(item.at, spot), `${context}: ${item.kind} of ${id} on a village spot`).toBeGreaterThanOrEqual(WORLD.village.radius);
+    for (const id of ids) for (const p of samples(network.path(id))) expect(distance(p, spot), `${context}: road ${id} on a village spot`).toBeGreaterThanOrEqual(WORLD.village.radius + DRIVING.roadWidth / 2);
+  }
+  // A parrot flies up and away: no house in its way.
+  for (const { item } of all.filter(({ item }) => item.kind === 'surprise' && item.surprise === 'parrot')) {
+    for (const { item: house } of all.filter(({ item: other }) => other.kind === 'house')) {
+      expect(distance(house.at, item.at), `${context}: house in the parrot's way`).toBeGreaterThanOrEqual(WORLD.surprises.parrotClearance - 1e-6);
     }
   }
 
@@ -206,7 +231,7 @@ describe('RouteGenerator', () => {
     expect(forks).toBeGreaterThanOrEqual(ROUTES.truck[level].forks);
   });
 
-  const CASES = (['truck', 'train'] as const).flatMap((vehicle) => LEVEL_IDS.map((level) => [vehicle, level] as const));
+  const CASES = (['truck', 'train'] as const).flatMap((vehicle) => VEHICLE_LEVELS[vehicle].map((level) => [vehicle, level] as const));
 
   it.each(CASES)('%s level %i: gentle, never crossing roads, and the destination always comes (fuzz)', (vehicle, level) => {
     for (let seed = 1; seed <= 25; seed++) {
@@ -234,6 +259,50 @@ describe('RouteGenerator', () => {
         }
       }
       expect(arrived, `${vehicle} ${level} seed ${seed}`).toBe(true);
+    }
+  }, 120_000);
+
+  it('on a tour, lets the child pick the first client, then goes on past that shop to the other one (fuzz)', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const generator = new RouteGenerator(spec('truck', 6, 'lollipop'));
+      generator.reset(seed);
+      const random = seededRandom(seed * 7);
+      let id = generator.start;
+      let target: string | null = null;
+      const shops: string[] = [];
+      let wrongInARow = 0;
+      for (let pieces = 0; pieces < 80 && shops.length < 2; pieces++) {
+        const length = generator.network.path(id).length;
+        for (const s of [0, WORLD.siblingKeepDistance + 1, length]) {
+          generator.advance(id, s);
+          checkLiveRoad(generator.network, `tour seed ${seed} piece ${pieces}`);
+        }
+        const end = generator.network.segment(id).end;
+        if (end.kind === 'destination') {
+          expect(end.sign, `tour seed ${seed}: arrives at the client chosen`).toBe(target);
+          shops.push(end.sign);
+          if (shops.length === 1) {
+            // The first shop stands beside a road that goes on to the other client.
+            expect(end.onward).toBeDefined();
+            id = end.onward!;
+            target = end.sign === 'iceCream' ? 'lollipop' : 'iceCream';
+          }
+        } else if (end.kind === 'continue') id = end.next;
+        else if (target === null) {
+          // The choice: one road to each client, both good.
+          expect(end.branches.map((b) => b.sign).sort()).toEqual(['iceCream', 'lollipop']);
+          const pickIndex = Math.floor(random() * end.branches.length);
+          target = end.branches[pickIndex]!.sign;
+          id = end.branches[pickIndex]!.segment;
+        } else {
+          expect(end.branches.filter((b) => b.sign === target)).toHaveLength(1);
+          const right = end.branches.findIndex((b) => b.sign === target);
+          const pickIndex = wrongInARow >= 3 ? right : Math.floor(random() * end.branches.length);
+          wrongInARow = pickIndex === right ? 0 : wrongInARow + 1;
+          id = end.branches[pickIndex]!.segment;
+        }
+      }
+      expect(shops.sort(), `tour seed ${seed}`).toEqual(['iceCream', 'lollipop']);
     }
   }, 120_000);
 
@@ -275,19 +344,123 @@ describe('RouteGenerator', () => {
     expect(stations).toBe(2);
   });
 
+  it('gives each play one ambiance (its trees and small things), and all ambiances across plays', () => {
+    const seen = new Set<string>();
+    const patches = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const generator = new RouteGenerator(spec('truck', 2));
+      generator.reset(seed);
+      // Collected along the drive: pieces left behind are removed from the live road.
+      const items: SceneryItem[] = [];
+      let id = generator.start;
+      for (let piece = 0; piece < 8; piece++) {
+        const def = generator.network.segment(id);
+        items.push(...(def.scenery ?? []));
+        generator.advance(id, generator.network.path(id).length);
+        if (def.end.kind === 'destination') break;
+        id = def.end.kind === 'continue' ? def.end.next : def.end.branches[0]!.segment;
+      }
+      const trees = items.flatMap((item) => (item.kind === 'tree' ? [item.variant] : []));
+      const decor = items.flatMap((item) => (item.kind === 'decor' ? [item.variant] : []));
+      const ambiance: Ambiance = generator.currentAmbiance;
+      seen.add(ambiance);
+      for (const v of trees) expect(AMBIANCES[ambiance].trees, `seed ${seed} tree`).toContain(v);
+      for (const v of decor) expect(AMBIANCES[ambiance].decor, `seed ${seed} decor`).toContain(v);
+      // Summer patches (fields, flower beds, tent, lilies) only grow in summer.
+      for (const item of items) {
+        if (item.kind !== 'patch' || item.patch === 'hill') continue; // little hills grow in every season
+        expect(ambiance, `seed ${seed} patch`).toBe('summer');
+        patches.add(item.patch);
+      }
+    }
+    for (const kind of ['wheat', 'corn', 'flowers', 'tent']) expect(patches).toContain(kind);
+    expect([...seen].sort()).toEqual(['autumn', 'spring', 'summer', 'winter']);
+  });
+
+  it('hides little surprises by the road, at most one per piece, and fish or ducklings only by a bridge', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) {
+      const generator = new RouteGenerator(spec('truck', 3));
+      generator.reset(seed);
+      drive(generator, () => 0, 12);
+      for (const id of generator.network.segmentIds) {
+        const def = generator.network.segment(id);
+        const surprises = (def.scenery ?? []).filter((item) => item.kind === 'surprise');
+        expect(surprises.length, `piece ${id}`).toBeLessThanOrEqual(1);
+        for (const item of surprises) {
+          seen.add(item.surprise);
+          if (item.surprise === 'fish' || item.surprise === 'ducks') expect(def.landmarks?.some((landmark) => landmark.kind === 'bridge')).toBe(true);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(['balloon', 'ducks', 'fish', 'parrot', 'peekaboo']);
+  });
+
   it('still builds tunnels for both vehicles, on straight stretches only', () => {
     for (const vehicle of ['truck', 'train'] as const) {
       let tunnels = 0;
       for (let seed = 1; seed <= 40; seed++) {
         const generator = new RouteGenerator(spec(vehicle, 3));
         generator.reset(seed);
-        drive(generator, () => 0, 12);
-        for (const id of generator.network.segmentIds) {
-          tunnels += (generator.network.segment(id).landmarks ?? []).filter((l) => l.kind === 'tunnel').length;
+        // Counted along the drive: pieces left behind are removed from the live road.
+        let id = generator.start;
+        for (let piece = 0; piece < 12; piece++) {
+          const def = generator.network.segment(id);
+          tunnels += (def.landmarks ?? []).filter((l) => l.kind === 'tunnel').length;
+          generator.advance(id, generator.network.path(id).length);
+          if (def.end.kind === 'destination') break;
+          id = def.end.kind === 'continue' ? def.end.next : def.end.branches[0]!.segment;
         }
       }
       expect(tunnels, `${vehicle} tunnels`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('RouteGenerator — level crossings', () => {
+  it('builds level crossings for the truck only, on straight stretches', () => {
+    for (const vehicle of ['truck', 'train'] as const) {
+      let crossings = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const generator = new RouteGenerator(spec(vehicle, 3));
+        generator.reset(seed);
+        drive(generator, () => 0, 12);
+        for (const id of generator.network.segmentIds) {
+          const path = generator.network.path(id);
+          for (const landmark of (generator.network.segment(id).landmarks ?? []).filter((l) => l.kind === 'crossing')) {
+            crossings++;
+            const turn = angleBetween(headingOf(path.tangentAt(landmark.from)), headingOf(path.tangentAt(Math.min(path.length, landmark.to))));
+            expect(Math.abs(turn), `crossing of ${id} in a bend`).toBeLessThanOrEqual(WORLD.features.tunnelMaxTurn + 0.1);
+          }
+        }
+      }
+      if (vehicle === 'truck') expect(crossings, 'truck crossings').toBeGreaterThan(0);
+      else expect(crossings, 'train crossings').toBe(0);
+    }
+  });
+  it('keeps the long railway on free ground: no tree, house or other road on the rails', () => {
+    let railways = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const generator = new RouteGenerator(spec('truck', 3));
+      generator.reset(seed);
+      drive(generator, () => 0, 12);
+      const segments = generator.network.segmentIds.map((id) => generator.network.segment(id));
+      for (const segment of segments) {
+        for (const landmark of (segment.landmarks ?? []).filter((l) => l.kind === 'crossing')) {
+          railways++;
+          const ground = railwayGround(segment.points, landmark);
+          for (const other of segments) {
+            for (const item of other.scenery ?? []) {
+              const near = Math.min(...ground.map((g) => distance(g, item.at)));
+              expect(near, `seed ${seed}: ${item.kind} on the railway`).toBeGreaterThan(WORLD.features.railwayStep);
+            }
+            if (other.id === segment.id) continue;
+            for (const p of other.points) expect(Math.min(...ground.map((g) => distance(g, p))), `seed ${seed}: road ${other.id} on the railway`).toBeGreaterThan(DRIVING.roadWidth / 2);
+          }
+        }
+      }
+    }
+    expect(railways).toBeGreaterThan(0);
   });
 });
 

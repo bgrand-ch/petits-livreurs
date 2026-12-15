@@ -80,6 +80,69 @@ describe('DeliveryJournal', () => {
     expect(journal.level).toBe(2);
   });
 
+  it('keeps the friends met on the road, once each, in album order, and skips unknown ones', () => {
+    const storage = new MemoryStorage();
+    const journal = new DeliveryJournal(storage, MISSION_IDS);
+    expect(journal.friends).toEqual([]);
+    journal.meetFriend('cow');
+    journal.meetFriend('lion');
+    journal.meetFriend('cow');
+    expect(journal.friends).toEqual(['lion', 'cow']);
+    expect(new DeliveryJournal(storage, MISSION_IDS).friends).toEqual(['lion', 'cow']);
+    const saved = JSON.parse(storage.items.get(KEY)!);
+    storage.setItem(KEY, JSON.stringify({ ...saved, friends: ['cow', 'dragon', 42] }));
+    expect(new DeliveryJournal(storage, MISSION_IDS).friends).toEqual(['cow']);
+  });
+
+  it('remembers the training, and counts a journal with stars as trained (saved before the training existed)', () => {
+    const storage = new MemoryStorage();
+    const journal = new DeliveryJournal(storage, MISSION_IDS);
+    expect(journal.trained).toBe(false);
+    journal.markTrained();
+    expect(new DeliveryJournal(storage, MISSION_IDS).trained).toBe(true);
+
+    const older = new MemoryStorage();
+    older.setItem(KEY, JSON.stringify({ version: 2, stars: { 'mission-001': 1 }, delivered: {}, colour: 0, level: 1 }));
+    expect(new DeliveryJournal(older, MISSION_IDS).trained).toBe(true);
+  });
+
+  it('counts wins per vehicle and level, and letters followed per shop, and keeps them', () => {
+    const storage = new MemoryStorage();
+    const journal = new DeliveryJournal(storage, MISSION_IDS);
+    expect(journal.winsAt('truck', 3)).toBe(0);
+    journal.recordWin('truck', 3);
+    journal.recordWin('truck', 3);
+    journal.recordWin('train', 3);
+    journal.followLetters(['glacier', 'confiserie']);
+    journal.followLetters(['glacier']);
+    journal.followLetters([]);
+    const reloaded = new DeliveryJournal(storage, MISSION_IDS);
+    expect(reloaded.winsAt('truck', 3)).toBe(2);
+    expect(reloaded.winsAt('train', 3)).toBe(1);
+    expect(reloaded.winsAt('truck', 4)).toBe(0);
+    expect(reloaded.letterFollowed('glacier')).toBe(2);
+    expect(reloaded.letterFollowed('confiserie')).toBe(1);
+    expect(reloaded.letterFollowed('bakery')).toBe(0);
+  });
+
+  it('starts the ladder again on broken win or letter counts, keeping the stars', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(KEY, JSON.stringify({ version: 2, stars: {}, delivered: {}, colour: 0, level: 1, wins: { 'truck:4': 'many', 'truck:3': 2 }, letters: 'G' }));
+    const journal = new DeliveryJournal(storage, MISSION_IDS);
+    expect(journal.winsAt('truck', 4)).toBe(0);
+    expect(journal.winsAt('truck', 3)).toBe(0);
+    expect(journal.letterFollowed('glacier')).toBe(0);
+    expect(journal.colour).toBe(0);
+  });
+
+  it('keeps the optional music off by default, and remembers the choice', () => {
+    const storage = new MemoryStorage();
+    const journal = new DeliveryJournal(storage, MISSION_IDS);
+    expect(journal.music).toBe(false);
+    journal.setMusic(true);
+    expect(new DeliveryJournal(storage, MISSION_IDS).music).toBe(true);
+  });
+
   it('keeps working when storage is unavailable or throws', () => {
     const throwing: JournalStorage = {
       getItem: () => {

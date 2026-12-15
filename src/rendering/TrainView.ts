@@ -4,6 +4,7 @@ import type { KeeperId, ProductId } from '../game/catalog/catalog';
 import type { Pose } from '../game/driving/pose';
 import { distance, type Vec2 } from '../game/driving/vec2';
 import type { ModelSource } from './ModelLibrary';
+import { placeLoosely } from './cargoLayout';
 import { createProductMesh } from './products';
 import { RoofMascot } from './RoofMascot';
 import { findWheels, localBox, surfaceHeight, wheelRadius } from './vehicleParts';
@@ -105,6 +106,10 @@ export class TrainView implements VehicleView {
     this.mascot.set(keeper);
   }
 
+  cheer(): void {
+    this.mascot.cheer();
+  }
+
   animate(dt: number): void {
     this.mascot.update(dt);
   }
@@ -128,7 +133,7 @@ export class TrainView implements VehicleView {
       const wagon = Math.floor(i / WAGON_SLOTS.length);
       const [x, z] = WAGON_SLOTS[i % WAGON_SLOTS.length]!;
       const item = createProductMesh(productId, this.models);
-      item.position.set(x * this.wagonHalf.width, 0, z * this.wagonHalf.length);
+      placeLoosely(item, i, productId, x, z, this.wagonHalf.width, this.wagonHalf.length);
       this.wagonCargo[wagon]!.add(item);
     });
   }

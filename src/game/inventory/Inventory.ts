@@ -41,9 +41,12 @@ export class Inventory {
     return this.order.every((line) => this.loadedCount(line.productId) >= line.quantity);
   }
 
-  /** Delivers one item of the order. Returns null once everything has been delivered. */
-  deliverNext(): ProductId | null {
-    const line = this.order.find((l) => this.deliveredCount(l.productId) < l.quantity);
+  /**
+   * Delivers one item of the order, or only of `lines` (one client's part on a tour). Returns null
+   * once everything asked has been delivered.
+   */
+  deliverNext(lines: readonly OrderLine[] = this.order): ProductId | null {
+    const line = lines.find((l) => this.deliveredCount(l.productId) < l.quantity);
     if (!line) return null;
     const onTruck = this.loadedCount(line.productId);
     if (onTruck > 0) this.loaded.set(line.productId, onTruck - 1);
@@ -84,8 +87,9 @@ export class Inventory {
     return this.order.flatMap((line) => Array<ProductId>(this.deliveredCount(line.productId)).fill(line.productId));
   }
 
-  isDelivered(): boolean {
-    return this.order.every((line) => this.deliveredCount(line.productId) >= line.quantity);
+  /** True once the whole order, or only `lines`, has been delivered. */
+  isDelivered(lines: readonly OrderLine[] = this.order): boolean {
+    return lines.every((line) => this.deliveredCount(line.productId) >= line.quantity);
   }
 
   private missingFor(productId: ProductId): number {

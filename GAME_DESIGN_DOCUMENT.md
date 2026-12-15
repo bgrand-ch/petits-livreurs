@@ -232,7 +232,22 @@ Introduire une nouvelle difficulté à la fois.
 
 > **Note (15/12/2026, phase 7)** : trois niveaux (1, 2, 3) se choisissent à l'écran avant chaque mission, par l'enfant. Le niveau change la commande et l'aide (1 : aide visible dès le début ; 3 : commande en chiffres, panneaux en lettres avec leur petite image), et la recette du parcours. Les seuils sont dans `src/config/levels.ts`.
 
-> **Note (15/12/2026, phase 7b)** : l'âge se règle par le **véhicule**, le niveau par la complexité. Le train, sur rails, est fait pour le plus petit : aucune bifurcation aux niveaux 1 et 2, une seule au niveau 3. Le camion, pour le plus grand (5-6 ans), a une ou deux bifurcations, avec trois chemins au niveau 3 (`ROUTES` dans `src/config/levels.ts`).
+> **Note (15/12/2026, phase 7b)** : l'âge se règle par le **véhicule**, le niveau par la complexité. Le train, sur rails, est fait pour le plus petit : aucune bifurcation aux niveaux 1 et 2, une seule au niveau 3. La camionnette, pour le plus grand (5-6 ans), a une ou deux bifurcations, avec trois chemins au niveau 3 (`ROUTES` dans `src/config/levels.ts`).
+
+> **Note (15/12/2026, échelle de niveaux)** : les trois niveaux deviennent une **échelle de six marches, une seule nouveauté par marche** (§12.3). Cette note remplace la répartition des deux notes précédentes.
+>
+> | Marche | Nouveauté | Commande | Panneaux | Chemins (camionnette) |
+> |---|---|---|---|---|
+> | 1 | aide visible dès le début | 1 ou 2 objets, en images | images | 1 bifurcation, 2 chemins |
+> | 2 | plus d'objets | 2 à 4 objets, une ou deux sortes | images | 2 bifurcations |
+> | 3 | les points, comme sur un dé | en points | images | 2 bifurcations |
+> | 4 | les chiffres | en chiffres, 3 à 5 objets | images | 3 chemins |
+> | 5 | les lettres | en chiffres | lettre + petite image | 3 chemins |
+> | 6 | la tournée de deux clients (§11.7) | une commande par client | lettre + petite image | 1 choix, puis 1 bifurcation |
+>
+> - Les marches 1 à 3 sont ouvertes d'office. La suivante apparaît après **deux réussites** sur la dernière marche ouverte, avec le même véhicule. Une marche pas encore ouverte n'est simplement pas montrée : ni cadenas, ni compteur.
+> - Le train s'arrête à la marche 3 : il reste simple, pour le plus petit.
+> - Réglages : `LEVELS`, `ROUTES` et `VEHICLE_LEVELS` dans `src/config/levels.ts`, `GAMEPLAY.levels.openAfter` dans `src/config/gameplay.ts`. Le calcul est dans `src/game/progression/learning.ts`.
 
 ## 3.5 Difficulté progressive
 
@@ -382,6 +397,57 @@ En règle générale :
 
 Ces limites sont des règles de conception, pas une obligation de remplir chaque scène avec une animation.
 
+> **Exception (décision du porteur du projet, 15/12/2026)** : le monde garde des **micro-animations continues**, qui le rendent vivant et joli sans attirer l'œil. Elles dérogent volontairement au §5.2 (« arbres qui bougent continuellement »), au §5.3 et au §31 (« une seule à la fois ») ainsi qu'à la règle 8 du §27.
+> - Arbres et plantes s'inclinent de moins de 2° au vent, sur des périodes de 3,5 à 8 s, jamais en même temps (phases aléatoires).
+> - Les cheminées fument doucement : trois bouffées qui montent et fondent en 7 s.
+> - Les ailes des moulins tournent très lentement (0,3 rad/s).
+> - Les animaux respirent et regardent lentement autour d'eux (quelques degrés, sur 7 à 11 s).
+>
+> Détail, principes et recommandations : voir le §5.8. Restent interdits : tout mouvement rapide, brusque ou de grande amplitude ; les pattes qui s'agitent ; tout clignotement. Les grandes animations restent occasionnelles et une seule à la fois : un animal qui salue au klaxon, un petit geste d'un personnage. Réglages : `WORLD.life` dans `src/config/world.ts`.
+>
+> **Surprises de la route** (même date) : au plus une par morceau de route, et seulement de temps en temps. Chacune se joue une seule fois, quand le véhicule approche, en 1 à 3 s, avec un son doux : un petit animal qui surgit d'un buisson et regarde le véhicule, un perroquet qui s'envole de sa souche et monte dans le ciel jusqu'à disparaître (comme un ballon qui s'échappe), un poisson qui saute du ruisseau sous un pont. Réglages : `WORLD.surprises`.
+>
+> **Plus de surprises** (même date) : chaque animal répond au klaxon avec sa voix (« meuh », « ouaf », « miaou », « groin », « piou »…). Un ballon attaché à une jardinière se détache et s'envole quand on passe. Au pont, des canetons marchent parfois en file au bord du ruisseau (toujours en s'éloignant de la route).
+>
+> **Tunnels et collines** (même date, retour de test : « c'est pas une colline ça ») : le tunnel passe sous une **petite montagne rocheuse**, à la silhouette irrégulière, plus haute au milieu, qui se termine à chaque bout par une paroi de roche percée de l'entrée cerclée de pierre ; de gros rochers sont posés au sol contre son pied et deux sapins au sommet. De **petites collines** d'herbe, basses, en forme de cloche qui part doucement du sol, apparaissent de temps en temps loin de la route (`WORLD.hills`).
+>
+> **Marchandises posées à la main** (même date) : dans la camionnette et le wagon, chaque objet a sa place mais un peu décalé, tourné à sa façon et légèrement penché, comme posé à la main, jamais aligné au cordeau. Le placement reste fixe pendant le trajet.
+>
+> **Routes, herbe et ciel** (même date, retour de test) : plus de chemin d'herbe à deux traces ; les routes sont goudronnées ou en terre, toujours bien distinctes de l'herbe. L'herbe a de grandes taches douces plus claires ou plus foncées et un grain très fin ; le ciel a une lueur chaude du côté du soleil, une brume claire le long de l'horizon et de légères variations tout autour. Faible contraste, rien ne bouge (`WORLD.meadow`, `WORLD.sky`).
+>
+> **Lisibilité des menus** (même date, retour de test) : tout ce qui se choisit est une **touche en relief** ; la touche sélectionnée se soulève et est cerclée de bleu (« tu es ici »), avec un petit A quand A la prend ; pas de flèche en plus (retour de test : le relief, le bleu et le A suffisent). Ce qui se regarde (commande, rappels, célébration) est **plat et translucide**, sans relief. Au chargement : la commande est la bulle du personnage, cochée objet par objet ; les produits sont des touches posées sur une étagère en bois ; le véhicule est dans sa propre carte, posé sur un bout de route, sous une benne en pointillés qui se remplit (il ne flotte plus dans le décor). Les flèches noires sont réservées aux directions de la manette.
+
+> **Chemins non choisis** (même date, retour de test) : après une bifurcation, les chemins non pris restent en place pendant tout le chemin choisi et le début de la route suivante. Ils ne disparaissent plus quand ils sont encore proches et visibles.
+
+> **Berges** (même date, retour de test) : l'eau a toujours une berge de terre tout autour, bouts compris (ruisseau sous le pont, étang du village) : elle ne semble jamais déborder dans l'herbe.
+>
+> **Nouveaux packs CC0** (même date) : une **quatrième ambiance, l'hiver** (Holiday Kit) : sol et collines enneigés, sapins sous la neige, bonhommes de neige, tas de neige, cadeaux, bancs ; pas de chemin d'herbe en hiver. Le marché et la confiserie ont un étal à toit de toile, le marché une charrette (Fantasy Town Kit). Une **fontaine** marque toujours le point de départ, près du dépôt ; une barque flotte sur l'étang du village (Watercraft). Lanternes, seaux, caisses, poteaux indicateurs et arbres d'automne enrichissent le décor (Fantasy Town, Survival). Le magasin de jouets vend aussi des petites voitures de course, des monster trucks et des voitures anciennes (Toy Car Kit).
+>
+> **Décor plus varié** (même date) : 15 arbres de plus (et leurs versions d'automne), galets gris, souches, grosse bûche, champignons hauts, caisses ; les champs d'été ont une petite clôture côté route ; les melons et les rochers couleur terre, peu reconnaissables, sont retirés.
+>
+> **Flaques et station de lavage** (même date) : une flaque fait jaillir quelques gouttes (jamais une pluie de particules). Sur certaines routes de la camionnette, une station de lavage pastel enjambe la route : ses rouleaux tournent doucement et des bulles montent autour de la camionnette pendant son passage.
+
+> **Passage à niveau** (même date, demande utilisateur) : sur certaines lignes droites de la camionnette, une voie ferrée croise la route. Quand la camionnette approche, une petite cloche sonne, les barrières rayées rouge et blanc descendent lentement, la camionnette s'arrête d'elle-même avant les rails, un petit train traverse en sifflant, puis les barrières remontent et la camionnette repart. Le spectacle dure environ 6 s, n'arrive qu'une fois par passage à niveau et ne bloque jamais la mission. Jamais pour le train.
+
+> **Spectacles du lavage et du passage à niveau** (15/12/2026, retours de test : « la caméra filme le toit », « la mousse est trop brève, on ne comprend pas », « les barrières disparaissent », « juste de l'herbe à gauche et à droite »). **Règle : toute action est accompagnée d'un bruitage et d'une petite phrase.**
+> - **Lavage** (9 s) : la station n'a plus de toit, seulement une arche à chaque bout, avec de grosses bulles dessus pour dire « lavage » d'un coup d'œil. La caméra voit toujours la camionnette.
+>   - La camionnette s'arrête au milieu, et la voix dit « Hop, au lavage ! Voilà la mousse. ».
+>   - La mousse blanche recouvre la camionnette (son de bulles), puis les brosses viennent frotter ses côtés (« frotte, frotte »).
+>   - L'eau bleue rince la mousse (gouttes), puis de petites étincelles brillent (« Tout propre ! Ça brille ! »). La camionnette repart d'elle-même.
+> - **Passage à niveau** (8 s) :
+>   - la cloche sonne, et la voix dit « Un petit train passe. On l'attend ! » ;
+>   - les barrières levées se dressent vers le ciel ;
+>   - la voie ferrée s'étend sur 45 m de chaque côté, au-delà de l'horizon du petit monde rond. Son couloir reste libre de tout décor et de toute route ;
+>   - le train arrive de loin, à une allure calme.
+> - Pendant l'entraînement, les spectacles gardent leurs sons mais pas leurs phrases, pour ne pas couvrir les consignes.
+> - Réglages : `GAMEPLAY.wash` et `GAMEPLAY.crossing` (moments, sons, phrases), `WORLD.features.railway*`.
+
+> **Équilibre du décor** (même date, retour de test) : le décor est aussi fourni à gauche qu'à droite. La route serpente autour de sa direction de départ au lieu de tourner toujours du même côté, et l'animal ami se tient d'un côté ou de l'autre. Les maisons gardent plus d'espace entre elles (on les voit en entier). La bande du ciel à l'horizon a exactement la couleur de la brume, pour que les collines lointaines s'y fondent au lieu de former une tache bleue.
+>
+> **Bosses rigolotes** (même date) : sur une bosse ou un trou, la camionnette fait un double rebond amorti, s'écrase et s'étire comme dans un dessin animé, et sa marchandise saute un instant, avec un « boing » de ressort. La règle des marchandises qui tombent ne change pas.
+>
+> Les **confettis** de fin de chargement sont acceptés au titre de la célébration douce (§5.6) : dix confettis pastel, une seule fois, qui tombent lentement en 1,8 s, sans flash ni bruit fort.
+
 ## 5.4 Vitesse des animations
 
 Privilégier :
@@ -449,6 +515,59 @@ Avant d'ajouter un élément visuel, poser la question :
 
 Si la réponse est non, ne pas l'ajouter.
 
+## 5.8 Donner une âme au monde : micro-animations (ajout du 15/12/2026)
+
+> Ajout décidé par le porteur du projet. Il complète l'exception du §5.3 : le monde doit paraître **vivant et joli** sans jamais voler l'attention au véhicule, à la commande ni aux panneaux (niveau 1 du §5.5).
+
+**Principes**
+- **Petit** : quelques degrés ou quelques centimètres, jamais un grand geste.
+- **Lent** : période de 2 s au moins, mouvements doux.
+- **Désynchronisé** : chaque élément a sa propre phase, rien ne bouge en rythme.
+- **Sans pattes ni ailes qui s'agitent** : un animal respire, regarde ou fait un petit saut, il ne court pas.
+- **Rare quand c'est grand** : une seule grande animation à la fois près du véhicule (un salut, une surprise, la scène de livraison).
+- **Jouée une fois, puis plus rien** : une surprise ou un envol ne se répète pas ; ce qui quitte l'écran est retiré.
+- **Jamais au travers** : rien n'apparaît dans un autre objet ou ne le traverse (animal dans un arbre, oiseau dans une maison). Le générateur garde l'espace nécessaire entre éléments différents, et des tests le vérifient.
+- **Les animaux montrent leur visage** : un enfant reconnaît un animal à sa tête, pas à son dos. Un animal immobile fait face à la route ou au véhicule ; s'il se déplace (canetons, envol), il finit tourné vers le joueur ou quitte l'écran.
+- **Les bâtiments font face au joueur** : l'orientation d'un bâtiment compte plus que celle d'un animal. Maisons, moulins, tour et commerces montrent leur façade (porte, ailes) vers la route ou la caméra, jamais leur dos.
+- **Les compositions logiques restent permises** : un animal peut être posé sur ou contre un élément du décor quand c'est naturel et bien intégré. Par exemple un oiseau sur une souche, un petit animal caché derrière un buisson, un chat sur un muret ou un poussin sur une bûche. Une telle composition est conçue et placée comme **un seul élément** (comme les surprises « perroquet sur sa souche » et « animal derrière son buisson ») : les deux objets sont ajustés l'un à l'autre, puis l'ensemble respecte l'espacement avec le reste du décor.
+
+**En place**
+| Élément | Micro-animation | Réglage |
+|---|---|---|
+| Arbres, buissons, fleurs | penchent de moins de 2° au vent, période 3,5 à 8 s | `WORLD.life.sway` |
+| Cheminées | trois bouffées de fumée qui montent et fondent en 7 s | `WORLD.life.smoke` |
+| Moulins | ailes qui tournent à 0,3 rad/s | `WORLD.life.spin` |
+| Animaux, personnages | respirent, regardent autour d'eux ou le véhicule qui passe | `CreatureView` |
+| Mascotte du toit | respire, toute petite | `RoofMascot` |
+| Nuages | glissent lentement autour du véhicule, juste au-dessus de l'horizon, chacun à sa vitesse | `WORLD.clouds` |
+| Eau des ruisseaux et flaques | mini-vagues : bandes claires qui ondulent lentement (période ~7 s) | `WORLD.water` |
+| Champs d'été | blé et maïs qui ondulent au vent | `WORLD.summer` |
+| Véhicule | double rebond rigolo sur une bosse, la cargaison saute | `BUMP` |
+
+**Décor habité** : deux maisons sur trois ont un chemin de pierres et deux jardinières devant la porte ; chaque commerce a ses accessoires (parasol du glacier, paniers du marché, jardinières du fleuriste…) ; les ponts sont bordés de barrières en planches.
+
+**Moments occasionnels (une fois, à l'approche)**
+- Un animal surgit d'un buisson ; un perroquet s'envole vers le ciel ; un poisson saute sous un pont.
+- Un animal salue au klaxon (deux petits sauts).
+- Au départ, la caméra présente le véhicule ; à l'arrivée, le personnage profite de sa livraison puis saute de joie.
+
+**Recommandées pour la suite** (à ajouter une à la fois, en observant les enfants)
+- Ballons qui s'échappent d'un jardin, vers le ciel, puis disparaissent.
+- Canards ou poussins qui marchent en file au bord d'un ruisseau.
+- Linge qui flotte doucement sur un fil près d'une maison.
+- Girouette sur un toit, qui tourne doucement.
+- Fleurs qui s'ouvrent au passage du véhicule.
+- Fenêtre où un personnage fait coucou.
+- Petites vagues sur l'eau des ruisseaux.
+
+**Toujours interdit** : clignotements, flashs, particules nombreuses, tremblements, mouvements rapides ou de grande amplitude, animations en boucle rapide, tout ce qui attire plus l'œil que le véhicule.
+
+**Ajouter une micro-animation**
+1. Passer le test du §5.7.
+2. Vérifier les principes ci-dessus.
+3. Mettre ses réglages dans `src/config/`.
+4. Si l'animation sort de sa place (envol, saut), réserver son espace dans le générateur et ajouter un test.
+
 ---
 
 # 6. Caméra
@@ -490,6 +609,10 @@ Ne jamais :
 - Perdre le véhicule hors du champ visuel.
 
 Les changements de caméra doivent être rares et motivés par le gameplay.
+
+> **Note (15/12/2026, inclinaison dans les virages)** : dans un virage ou un changement de voie, la caméra pivote légèrement du côté où l'on tourne (au plus ~10°, en douceur, sans dépasser 45°/s) : on sent le véhicule tourner et on voit un peu son flanc. Elle continue de regarder la route. Réglages : `CAMERA.lean`.
+
+> **Note (15/12/2026, demande du porteur du projet)** : au départ de chaque mission, l'enfant admire d'abord son véhicule. La caméra est placée en plongée haute sur son côté droit (le dépôt est à gauche) et reste 1,2 s. Elle tourne ensuite doucement jusqu'à sa place derrière le véhicule, en 4 s, sans dépasser 45°/s (environ 37°/s au plus fort) ; c'est une rotation d'environ 100°, jamais 180°. Le véhicule part avec un petit coup de klaxon. Réglages : `CAMERA.intro` dans `src/config/camera.ts`.
 
 ---
 
@@ -608,29 +731,53 @@ Couleurs dominantes : vert et jaune.
 Chaque commerce doit posséder une identité visuelle facilement reconnaissable.
 
 > **Note (15/12/2026, phase 7c)** : les personnages et marchandises suivent les packs de modèles, qui n'ont ni souris ni tortue.
-> - Glacier : Monsieur Ours (ours polaire) ; glaces, bâtonnets, donuts.
+> - Glacier : Monsieur Lion (l'ours polaire, trop blanc sur l'interface crème, a été remplacé par un lion joyeux et coloré) ; cornets et bâtonnets (les boules de glace seules, menthe et chocolat, ont été retirées : sans cornet, on ne les reconnaissait pas).
 > - Marché : Madame Girafe (le koala du pack avait l'air triste) ; pommes, bananes, poires, carottes, fraises.
 > - Confiserie : Madame Lapine ; donuts, sucettes, chocolats.
 > - Boulangerie : Monsieur Renard ; pains, croissants, brioches, gâteaux.
 > - Fleuriste : Madame Abeille ; fleurs rouges, jaunes et violettes (la mission fait travailler les couleurs).
 > - Magasin de jouets : Monsieur Panda ; petits véhicules (taxi, voiture de police, camion de pompiers, tracteur).
 
+> **Note (15/12/2026, sept missions)** : il y a maintenant **7 missions, 3 en train et 4 en camionnette**. Le carrousel alterne et commence par le train, pour le plus petit d'abord : marché (train), glacier, boulangerie (train), confiserie, marchand de fruits (train), fleuriste, magasin de jouets.
+> - Nouveau commerce : **le marchand de fruits de Monsieur Singe** (train). Il vend bananes, oranges, ananas, raisin et cerises ; son panneau montre la banane, avec la lettre B, « B comme banane ».
+> - Le marché de Madame Girafe garde pommes, poires, carottes et fraises.
+> - Le singe n'est plus un animal du bord de la route : il devient commerçant.
+> - Sa décoration du village est un petit verger, et sa couleur de camionnette est l'abricot.
+> - Les couleurs gagnées suivent le numéro des missions, pas l'ordre du carrousel : une couleur déjà gagnée ne change jamais.
+> - Les accessoires des commerces (parasol, étal, charrette…) se placent le long des côtés de la maison, jamais devant. Le devant reste au présentoir, au comptoir, au commerçant et au quai de la gare : rien ne s'enfonce plus dans rien.
+> - Le comptoir où apparaissent les marchandises livrées est une vraie petite table en bois (banc d'étal du pack Fantasy Town), plus une simple boîte.
+
+> **Note (15/12/2026, huit missions)** : une 8e mission rend l'alternance exacte, **4 en train et 4 en camionnette**, une sur deux en commençant par le train : marché (train), glacier, boulangerie (train), confiserie, marchand de fruits (train), fleuriste, marchand de légumes (train), magasin de jouets.
+> - Nouveau commerce : **le marchand de légumes de Madame Chenille** (train). Il vend maïs, tomates, brocolis, citrouilles et champignons ; son panneau montre le maïs, avec la lettre M, « M comme maïs ».
+> - Sa décoration du village est un petit potager (citrouilles, champignons, barrière), et sa couleur de véhicule est la pervenche.
+
+> **Note (15/12/2026, lettres)** : chaque commerce a **une lettre qui suit le mot de l'objet montré sur ses panneaux**, pour que l'enfant entende la lettre au début du mot : « G, comme glace ». L'image des panneaux suit donc ce mot.
+>
+> | Commerce | Lettre | Mot | Image des panneaux |
+> |---|---|---|---|
+> | Glacier | G | glace | cornet |
+> | Confiserie | S | sucette | sucette |
+> | Fleuriste | F | fleur | fleur |
+> | Magasin de jouets | T | tracteur | tracteur (avant : camion de pompiers) |
+> | Marché | P | pomme | pomme |
+> | Boulangerie | C | croissant | croissant (avant : gâteau) |
+
 ---
 
 # 8. Véhicules
 
 Deux types de véhicules sont prévus :
-- Camion.
+- Camionnette.
 - Train.
 
 Leur fonctionnement doit être suffisamment différent pour offrir deux expériences complémentaires.
 
-## 8.1 Camion
+## 8.1 Camionnette
 
-Le camion est le véhicule principal du MVP.
+La camionnette est le véhicule principal du MVP.
 
 Caractéristiques :
-- Petit camion de livraison.
+- Petite camionnette de livraison.
 - Formes arrondies.
 - Cabine colorée.
 - Benne ou espace de chargement visible.
@@ -638,11 +785,11 @@ Caractéristiques :
 - Silhouette reconnaissable.
 - Animation de roues proportionnelle au déplacement.
 
-Le camion doit rester visuellement stable et rassurant.
+La camionnette doit rester visuellement stable et rassurante.
 
 ## 8.2 Conduite assistée
 
-Le camion roule sur une route définie.
+La camionnette roule sur une route définie.
 
 La conduite n'est pas une simulation physique réaliste.
 
@@ -665,19 +812,21 @@ Règles :
 Le véhicule ne doit jamais pouvoir se retrouver bloqué dans un état impossible.
 
 > **Précision (décision du porteur du projet, 14.12.2026, après essai à la manette) :** la route est divisée en **5 voies virtuelles** : gauche, milieu-gauche, centre, milieu-droite et droite.
-> - Une pression courte fait changer d'une voie, et le camion **reste** dans cette voie.
-> - Maintenir la direction fait glisser le camion d'une voie à l'autre.
-> - Au relâchement, le camion se pose doucement dans la voie suivante, dans le sens du mouvement ; il ne revient jamais en arrière.
+> - Une pression courte fait changer d'une voie, et la camionnette **reste** dans cette voie.
+> - Maintenir la direction fait glisser la camionnette d'une voie à l'autre.
+> - Au relâchement, la camionnette se pose doucement dans la voie suivante, dans le sens du mouvement ; il ne revient jamais en arrière.
 > - Il n'y a **pas de rappel automatique vers le centre** : l'enfant doit sentir qu'il conduit vraiment.
 > - Les voies restent dans la route, donc la sortie de route demeure impossible.
 
+> **Note (15/12/2026, demande du porteur du projet)** : chaque mission démarre à une **vitesse standard** adaptée à tous les enfants (3 m/s). Maintenir A l'augmente progressivement jusqu'à un maximum un peu plus élevé (6,2 m/s, jamais tout ou rien) ; maintenir B la réduit progressivement jusqu'au pas (0,8 m/s), pour flâner et regarder le paysage. La vitesse choisie est gardée quelques secondes, puis revient en douceur à la vitesse standard, 4 s après le dernier appui : un changement fait sans le vouloir ne frustre jamais. Le véhicule ne s'arrête jamais de lui-même (seuls les arrêts assistés le font) ; la vitesse réelle suit en douceur, pour sentir l'accélération et le freinage. Réglages : `cruiseSpeed`, `minSpeed`, `maxSpeed`, `throttleRate`, `slowDownRate`, `speedReturnDelay` dans `src/config/driving.ts`.
+
 ## 8.3 Sortie de route
 
-Si l'enfant dirige trop fortement le camion :
-- Le camion peut se décaler légèrement.
+Si l'enfant dirige trop fortement la camionnette :
+- La camionnette peut se décaler légèrement.
 - La marchandise peut bouger doucement.
 - Un objet peut tomber temporairement dans une animation non punitive.
-- Le système ramène progressivement le camion sur le parcours.
+- Le système ramène progressivement la camionnette sur le parcours.
 
 Le stock de marchandises doit rester suffisant pour terminer la mission.
 
@@ -685,7 +834,7 @@ Aucune marchandise nécessaire à la mission ne doit être perdue définitivemen
 
 L'enfant doit toujours pouvoir continuer.
 
-> **Note (15/12/2026, phase 7c)** : le camion peut rouler sur le bas-côté, plus lentement ; sans action, il revient seul sur la route après 3 s. Le bas-côté est fermé près des bifurcations et de l'arrivée. Quelques trous, bosses et flaques (camion seulement, jamais sur toute la largeur) secouent doucement le camion. Une bosse prise vite, ou un moment sur le bas-côté, fait tomber une marchandise : elle attend un peu plus loin sur la route, et l'enfant la ramasse en passant dessus (« Bravo, tu l'as rattrapé ! »). Une chute au plus toutes les 5 s ; un objet manqué est couvert par la réserve, la livraison reste complète. Réglages : `CARGO` dans `src/config/gameplay.ts`.
+> **Note (15/12/2026, phase 7c)** : la camionnette peut rouler sur le bas-côté, plus lentement ; sans action, il revient seul sur la route après 3 s. Le bas-côté est fermé près des bifurcations et de l'arrivée. Quelques trous, bosses et flaques (camionnette seulement, jamais sur toute la largeur) secouent doucement la camionnette. Une bosse prise vite, ou un moment sur le bas-côté, fait tomber une marchandise : elle attend un peu plus loin sur la route, et l'enfant la ramasse en passant dessus (« Bravo, tu l'as rattrapé ! »). Une chute au plus toutes les 5 s. L'objet atterrit bien devant la camionnette (14 m, jamais à moins de 8 m) pour laisser le temps de le voir et de braquer. S'il est manqué, il réapparaît plus loin sur la route, encore et encore (retour de test : l'enfant garde une chance et se souvient qu'il doit le ramasser). Le ramasser reste facultatif : à l'arrivée, la réserve du commerçant complète tout, la livraison est toujours complète. Dans l'herbe, la camionnette tressaute par petits à-coups irréguliers (un pré bosselé) et la cargaison s'agite de plus en plus juste avant une chute : l'enfant comprend qu'il va perdre une marchandise. Quand elle tombe, on la voit sauter de l'arrière de la camionnette en tournoyant, se poser et disparaître, puis réapparaître plus loin devant, sur la route. Réglages : `CARGO` dans `src/config/gameplay.ts`.
 
 ## 8.4 Train
 
@@ -737,7 +886,7 @@ Le jeu doit afficher une indication simple si aucune manette n'est détectée.
 
 ## 9.3 Mapping de référence
 
-### Camion — mode intermédiaire
+### Camionnette — mode intermédiaire
 
 | Commande | Action |
 |---|---|
@@ -811,6 +960,14 @@ Commande :
 Pour un enfant débutant, les quantités peuvent être remplacées par des représentations visuelles simples.
 
 Pour un enfant plus avancé, afficher les chiffres.
+
+> **Note (15/12/2026, demande du porteur du projet : de l'aléatoire)** : la commande n'est plus fixe. À chaque partie, elle est tirée parmi les marchandises du commerce, dans les limites du niveau (`LEVELS` : nombre d'objets, de 1 à 2 au niveau 1 et jusqu'à 5 au niveau 3 ; nombre de sortes : une au niveau 1, une ou deux au niveau 2, deux au niveau 3).
+> - L'étagère est tirée aussi : la commande, d'autres produits du commerce et au moins un intrus d'un autre commerce, mélangés (4 cases).
+> - La phrase est construite en français correct, après la salutation du personnage : « Bonjour petit livreur ! Il me faut deux glaces et un bâtonnet glacé, s'il te plaît. »
+> - Tout est tiré de la graine de la partie (mission, niveau, numéro de partie) : une partie est reproductible, chaque nouvelle partie est différente.
+> - L'ambiance du monde est tirée de la même façon : été, printemps ou automne, ce qui change les arbres et les petites choses le long de la route (`AMBIANCES`).
+> - **Été** : arbres verts, fleurs, melons, et de temps en temps une petite parcelle plus loin de la route (champ de blé ou de maïs qui ondule, melons dans l'herbe, tente de camping), avec des nénuphars sur les ruisseaux (`WORLD.summer`).
+> - Les marchandises viennent davantage du Food Kit : glaces au chocolat et à la menthe, bâtonnet au chocolat, cupcake, cookie, barre chocolatée, muffin, tarte, raisin, cerises, orange, ananas.
 
 ## 10.3 Chargement
 
@@ -900,6 +1057,14 @@ Exemple :
 - Destination B.
 - Destination C.
 
+> **Note (15/12/2026, lettres dans un ordre fixe)** : les lettres ne viennent jamais au hasard.
+> - Ordre d'apprentissage : **G, S, F, T, P, C**. Les commerces de la camionnette passent d'abord (les lettres sont une marche de la camionnette). Les lettres choisies sont faciles à distinguer à l'œil et à l'oreille ; le C vient en dernier, car il ressemble au G.
+> - **Deux lettres au départ**, puis une nouvelle toutes les **trois réussites** avec les lettres déjà connues. Un panneau dont la lettre n'est pas encore connue garde sa simple image.
+> - La lettre est toujours accompagnée de son image. L'image **rétrécit** quand la lettre a été suivie trois fois : l'enfant s'appuie de plus en plus sur la lettre.
+> - À la bifurcation, la voix dit la lettre et le mot : « Cherche la lettre G. G, comme glace ! ».
+> - Le carnet gagne un onglet **« mes lettres »** : les lettres déjà suivies jusqu'au commerce, en grand avec leur image. Quand on en choisit une, la voix la dit.
+> - Réglages : `GAMEPLAY.letters` ; ordre et calcul dans `src/game/progression/learning.ts`.
+
 ## 11.5 Bifurcations
 
 Une bifurcation doit être annoncée suffisamment tôt.
@@ -911,6 +1076,8 @@ L'enfant doit disposer de suffisamment de temps pour comprendre et choisir.
 La décision ne doit jamais être imposée dans une fenêtre très courte.
 
 > **Note (15/12/2026, phase 7b)** : une bifurcation a deux ou trois chemins (gauche, tout droit, droite), annoncés par un panneau à tableaux au bord de la route et par des cartes à l'écran. ← et → choisissent les côtés, ↑ le chemin tout droit.
+
+> **Règle des poteaux** (retour de test) : chaque tableau et chaque enseigne repose sur **son propre poteau, centré sous lui**. Aucun tableau ne semble flotter, même au milieu d'un panneau à trois tableaux.
 
 ## 11.6 Mauvaise direction
 
@@ -928,6 +1095,16 @@ Ne jamais demander de marche arrière.
 Ne jamais rendre la mission impossible.
 
 > **Note (15/12/2026, phase 7b)** : il n'y a plus de boucle de récupération visible. Un mauvais chemin mène à un court détour (avec un animal à saluer), puis à une **nouvelle** bifurcation qui montre le même panneau. Après trois erreurs de suite au même endroit, le détour mène plus loin : la destination arrive toujours.
+
+## 11.7 Tournée de deux clients (ajout du 15/12/2026)
+
+À la marche 6, en camionnette seulement, deux commerçants passent commande ensemble (glacier et confiserie, fleuriste et magasin de jouets : `tourWith` dans les données de mission).
+
+- L'écran de commande montre **une carte par client**. Au chargement, chaque commande a sa moitié de benne.
+- La première bifurcation montre les deux commerces : **l'enfant choisit qui livrer en premier**. Les deux chemins sont bons ; ce n'est pas une épreuve.
+- Chez le premier client, seule sa part sort de la benne, avec le comptage. La camionnette repart ensuite d'elle-même vers le second client, sur une route qui longe la boutique.
+- Vers le second client, la bifurcation est ordinaire : un mauvais chemin mène au même court détour qu'ailleurs.
+- La mission reste toujours terminable ; le fuzz des tests unitaires le vérifie.
 
 ---
 
@@ -956,6 +1133,8 @@ Les apprentissages doivent être courts, concrets et liés à une action.
 - Lettres.
 - Chiffres.
 - Catégorisation.
+
+> **Note (15/12/2026, tri)** : un objet d'un autre commerce posé sur l'étagère n'est pas une « erreur ». Quand l'enfant le choisit, il revient doucement, et la voix dit où il va : « Ça, c'est pour Monsieur Lion, au glacier ! ». C'est un petit exercice de catégorisation.
 
 ## 12.3 Une notion nouvelle à la fois
 
@@ -1012,13 +1191,20 @@ Ils ne doivent pas gesticuler constamment.
 ## 13.1 Réaction à la livraison
 
 À l'arrivée :
-1. Le personnage regarde le camion.
+1. Le personnage regarde la camionnette.
 2. Il effectue un petit geste d'accueil.
 3. L'enfant livre les produits.
 4. Le personnage remercie l'enfant.
 5. Une animation simple confirme la réussite.
 
 La séquence doit rester courte et ne pas bloquer inutilement le joueur.
+
+> **Note (15/12/2026, « livraison vivante »)** : une fois la livraison faite, le personnage profite de ce qu'on lui a apporté, puis saute de joie. L'enfant voit à quoi a servi son effort. La scène dure moins de 4 s. La carte de l'étoile n'apparaît qu'ensuite, pour que l'enfant voie toute la scène, puis les choix (rejouer, village). Durées : `GAMEPLAY.delight`.
+> - **Manger** : Monsieur Lion, Madame Girafe, Madame Lapine et Monsieur Renard. La gourmandise monte à leur bouche et disparaît en trois bouchées, avec un « miam » doux.
+> - **Arranger** : Madame Abeille respire ses fleurs, puis les met dans un vase posé à côté d'elle ; le vase reste tant que la carte de fin est affichée.
+> - **Jouer** : Monsieur Panda regarde le petit véhicule tourner devant lui.
+>
+> La manière de profiter est une donnée du commerce (`delight` dans `src/game/catalog/catalog.ts`).
 
 ---
 
@@ -1042,6 +1228,13 @@ Avantages :
 - Pas de dépendance à un service distant.
 
 Ne pas dépendre de la synthèse vocale du navigateur pour les dialogues principaux.
+
+> **Note (15/12/2026, voix plus douce)** : tant que les enregistrements optionnels ne sont pas faits, la synthèse vocale reste la voix du jeu. Elle doit être naturelle et ne jamais faire peur.
+> - Le jeu choisit **la voix française la plus naturelle** proposée par le système : voix « naturelles » ou « neuronales » d'abord, puis une voix douce connue (Denise, Amélie, Audrey…). Les voix robotiques (eSpeak) ou comiques ne servent qu'en dernier recours. Avant, il prenait la première voix française de la liste, souvent la plus robotique.
+> - Débit un peu lent (0,88) et **hauteur naturelle** (1,0) : une voix de synthèse aiguë sonne métallique.
+> - Une voix en ligne qui échoue (hors ligne) est remplacée tout de suite par une voix locale, et la phrase est redite.
+> - Réglages : `AUDIO.speechFallback` et `AUDIO.voiceChoice` dans `src/config/audio.ts`.
+> - Sur Raspberry Pi, la seule voix locale est souvent eSpeak, très robotique. **Les enregistrements restent la vraie solution** pour la version des enfants (`assets/audio/voices/README.md`).
 
 ## 14.3 Style de narration
 
@@ -1111,7 +1304,7 @@ Les missions doivent être courtes.
 
 Durées indicatives :
 - Train : 1 à 2 minutes.
-- Camion : 2 à 3 minutes.
+- Camionnette : 2 à 3 minutes.
 
 Ce sont des repères, pas des limites imposées.
 
@@ -1130,7 +1323,7 @@ Ne pas rendre une mission indispensable pour accéder à une autre.
 Les récompenses sont décoratives.
 
 Exemples :
-- Nouvelle couleur de camion.
+- Nouvelle couleur de camionnette.
 - Nouveau klaxon.
 - Décoration du véhicule.
 - Décoration du dépôt.
@@ -1147,6 +1340,40 @@ Ne pas introduire :
 - De mécanismes incitant à jouer toujours plus longtemps.
 
 > **Note (15/12/2026, phase 7)** : la première réussite d'une mission donne le sticker de son personnage et une couleur de véhicule, choisie dans le carnet. Un sticker gagné peut aussi être collé sur le toit du véhicule (carnet : ↑ ↓ choisissent la rangée, ← → le sticker ou la couleur). Rien ne se perd, rien ne se compare.
+
+> **Note (15/12/2026, « le village qui s'embellit »)** : la première réussite d'une mission ajoute aussi, pour toujours, une décoration autour du dépôt, dans un coin réservé à droite de la route de départ :
+> - glacier : un étang avec des canards ;
+> - marché : un potager ;
+> - confiserie : un coin pique-nique ;
+> - boulangerie : un moulin à farine ;
+> - fleuriste : un jardin de fleurs ;
+> - magasin de jouets : une tour belvédère.
+>
+> Le progrès est concret et fini (« c'est moi qui ai fait ça »), jamais un compteur. Données : `VILLAGE_GIFTS`.
+>
+> **Album des amis** (même date) : chaque animal croisé de près (bord de route, surprises) et chaque commerçant livré rejoint pour toujours l'album, dans le garage. Les amis rencontrés sont en image, les autres en ronds pointillés à découvrir, sans compteur.
+
+> **Note (15/12/2026, retour de test : le petit défi)** :
+> - Un animal du décor ne rejoint l'album que lorsque l'enfant l'a **klaxonné** de près. Le croiser ne suffit plus.
+> - Son arrivée dans l'album s'accompagne d'un petit scintillement et d'une phrase : « Un nouvel ami dans ton album ! ».
+> - Les commerçants ne sont plus dans l'album : ils ont déjà leur onglet, celui des mascottes.
+>
+> **Entraînement** (même date, demande utilisateur ; remplace l'ancien mode promenade) : la dernière carte du carrousel (manette, train et camionnette) fait découvrir le jeu **un geste à la fois**. Une voix et une grande image de la touche demandent le geste ; dès qu'il est fait, « Bravo ! » puis le geste suivant. Des points verts montrent l'avancée.
+>
+> 1. **Train** : avancer (A), ralentir (B), klaxonner (X).
+> 2. **Camionnette**, qui repart du dépôt : tourner (← →), choisir une route à une bifurcation, ramasser un colis posé sur la route.
+>
+> Jamais d'échec ni d'attente : la touche pulse doucement après 6 s, une étape passe d'elle-même après 14 s (sans « bravo » pour ce qui n'a pas été fait), et une bifurcation finit par choisir une route. À la fin, « Tu es prêt ! », puis retour au village. L'entraînement se refait autant qu'on veut ; il n'y a pas de promenade libre à la fin.
+>
+> **Au tout premier lancement**, l'entraînement est la seule carte : ni missions, ni points du carrousel, ni carnet (B). Une fois l'entraînement fini, les missions apparaissent et le carnet s'ouvre. Le carnet retient `trained` ; un ancien carnet avec des étoiles compte comme entraîné. L'idée d'un arrêt en gare pendant l'étape du train a été abandonnée : la route d'entraînement n'a pas de gare.
+>
+> **Pause** (même date) : A reprend, B revient à l'accueil (sauf depuis l'accueil), Y allume ou éteint la musique. En pause, rien d'autre ne s'affiche dessous.
+>
+> **Mascotte compagne** (même date) : la petite mascotte du toit saute de joie à la livraison et sursaute sur les bosses.
+>
+> **Musique** (même date, §14.6) : une petite mélodie joyeuse composée par le jeu (gamme pentatonique, basse douce), **coupée par défaut**, allumée ou éteinte avec Y dans la pause. Le carnet garde le choix. Réglages : `MUSIC` dans `src/config/audio.ts`.
+>
+> **Garage en trois onglets** (même date, retour de test : « je comprends rien ici ») : le grand véhicule de l'enfant en haut, et trois onglets empilés à gauche (↑ ↓) : sa **couleur**, la petite **mascotte** sur son toit (un rond barré pour « pas de mascotte »), l'**album des amis**. Une seule rangée de choix à la fois (← →), appliquée tout de suite au grand véhicule ; seulement ce qui est gagné, plus un « ? » quand il reste à découvrir. Le choix du klaxon est retiré : trop abstrait pour la valeur qu'il apportait.
 
 > **Note (15/12/2026, retour de test)** : le carnet (« garage ») ne montre plus que les stickers et les couleurs du véhicule. Le nombre de marchandises livrées n'apportait rien à un jeune enfant ; il reste enregistré, sans être affiché. Au niveau 3, la lettre et sa petite image sont côte à côte, jamais l'une sur l'autre. L'invite « Branche une manette » est remplacée par des images : manette / touches fléchées.
 
@@ -1181,12 +1408,12 @@ Elle sert à valider l'architecture et toutes les mécaniques essentielles.
 3. Monsieur Ours présente sa commande.
 4. L'enfant découvre les glaces demandées.
 5. Il charge deux glaces.
-6. Le camion démarre.
+6. La camionnette démarre.
 7. L'enfant avance sur la route.
 8. Il arrive à une bifurcation.
 9. Il observe deux panneaux.
 10. Il choisit la direction du glacier.
-11. Le camion rejoint la destination.
+11. La camionnette rejoint la destination.
 12. L'enfant livre les glaces.
 13. Monsieur Ours remercie l'enfant.
 14. Une étoile apparaît dans le journal.
@@ -1197,7 +1424,7 @@ Elle sert à valider l'architecture et toutes les mécaniques essentielles.
 Le MVP doit valider :
 - Une scène 3D.
 - Un décor miniature.
-- Un camion.
+- Une camionnette.
 - Une caméra de suivi.
 - Une manette fonctionnelle.
 - Un déplacement assisté.
@@ -1421,9 +1648,9 @@ Aucun moteur physique n'est nécessaire pour la première version.
 
 La route est définie par des splines ou des waypoints.
 
-Le camion suit une trajectoire centrale.
+La camionnette suit une trajectoire centrale.
 
-La direction de l'enfant modifie la position du camion dans une zone de confort.
+La direction de l'enfant modifie la position de la camionnette dans une zone de confort.
 
 Les interactions avec les marchandises peuvent être simulées par des animations simples.
 
@@ -1655,7 +1882,7 @@ Vérifier :
 - Sélection d'une mission.
 - Affichage de la commande.
 - Chargement des produits.
-- Déplacement du camion.
+- Déplacement de la camionnette.
 - Freinage.
 - Direction assistée.
 - Choix d'une bifurcation.
@@ -1766,10 +1993,10 @@ Objectifs :
 Résultat attendu :
 Une scène visuellement cohérente et calme.
 
-## Phase 2 — Camion et conduite
+## Phase 2 — Camionnette et conduite
 
 Objectifs :
-- Modèle de camion.
+- Modèle de camionnette.
 - Déplacement sur une trajectoire.
 - Accélération.
 - Freinage.
@@ -1779,7 +2006,7 @@ Objectifs :
 - Limitation de sortie de route.
 
 Résultat attendu :
-Un camion contrôlable à la manette.
+Une camionnette contrôlable à la manette.
 
 ## Phase 3 — Commandes et marchandises
 
@@ -1793,7 +2020,7 @@ Objectifs :
 - Protection contre les erreurs.
 
 Résultat attendu :
-Une commande complète peut être chargée dans le camion.
+Une commande complète peut être chargée dans la camionnette.
 
 ## Phase 4 — Navigation
 
@@ -1969,11 +2196,11 @@ Commence par :
 7. Créer une scène 3D miniature simple.
 8. Ajouter un terrain.
 9. Ajouter une route.
-10. Ajouter un camion provisoire.
+10. Ajouter une camionnette provisoire.
 11. Ajouter une caméra de troisième personne.
 12. Détecter une manette.
-13. Permettre au camion d'avancer, de freiner et de tourner avec assistance.
-14. Vérifier que le camion reste sur la route.
+13. Permettre à la camionnette d'avancer, de freiner et de tourner avec assistance.
+14. Vérifier que la camionnette reste sur la route.
 15. Vérifier que la caméra reste stable.
 16. Vérifier que la scène reste visuellement calme.
 
@@ -2039,13 +2266,13 @@ Ne pas laisser plusieurs documents se contredire.
 |---|---|
 | Icônes d'interface | ≥ 10 % de la hauteur d'écran ; lisibles à 3 m sur un téléviseur |
 | Informations simultanées | 3 au maximum à l'écran (hors décor) |
-| Animations décoratives | 1 seule à la fois près du véhicule ; période ≥ 2 s ; faible amplitude |
+| Animations décoratives | 1 seule grande animation à la fois près du véhicule ; micro-animations continues autorisées (exception du §5.3, 15/12/2026) ; période ≥ 2 s ; faible amplitude |
 | Aides pulsées (gameplay) | période ≥ 2 s ; variation d'intensité douce, jamais de clignotement |
 | Voix | ≥ 3 s de silence entre deux phrases non prioritaires ; une consigne répétée au plus une fois, ensuite seulement des aides visuelles |
 | Transitions | fondus ≥ 400 ms ; aucun changement d'étape sans action de l'enfant, sauf la célébration (≤ 4 s) |
 | Aide d'inactivité | après 8 s sans action à un moment de choix |
-| Bifurcations | panneau visible ≥ 6 s avant le point de décision à vitesse maximale ; le camion s'arrête et attend sans limite si aucun choix n'est fait |
-| Camion | rampe d'accélération ≥ 1,5 s jusqu'à la vitesse maximale ; vitesse minimale de croisière > 0 (le camion avance toujours sans action) ; vitesse jamais négative |
+| Bifurcations | panneau visible ≥ 6 s avant le point de décision à vitesse maximale ; la camionnette s'arrête et attend sans limite si aucun choix n'est fait |
+| Camionnette | rampe d'accélération ≥ 1,5 s jusqu'à la vitesse maximale ; vitesse minimale de croisière > 0 (la camionnette avance toujours sans action) ; vitesse jamais négative |
 | Caméra | rotation ≤ 45°/s ; aucun zoom ; aucun tremblement |
 
 ---
@@ -2057,13 +2284,13 @@ Ne pas laisser plusieurs documents se contredire.
 | # | Proposition | Pourquoi | Statut |
 |---|---|---|---|
 | A1 | **Triple correspondance** : la même image (même forme, même couleur) sur la commande, sur le panneau et sur l'enseigne du commerce. | L'enfant de 3 ans relie « ce que je porte » à « où je vais » sans lire ; respecte le §22 (jamais la couleur seule). | MVP |
-| A2 | **Marchandise visible sur le camion** pendant tout le trajet. | Le chargement et la quantité deviennent concrets. | MVP |
+| A2 | **Marchandise visible sur la camionnette** pendant tout le trajet. | Le chargement et la quantité deviennent concrets. | MVP |
 | A3 | **Comptage incarné au déchargement** : les objets sortent un par un, la voix compte « un… deux ! ». | Moment d'apprentissage le plus naturel de la mission. | MVP |
 | A4 | **Klaxon qui fait réagir** : klaxonner près d'un animal le fait saluer, une fois, lentement. | Relation de cause à effet très gratifiante à 3 ans. | Fait (phase 7) |
 | A5 | **Aide d'inactivité silencieuse** : après 8 s sans action à un moment de choix, l'icône du bouton utile pulse doucement. | Aide sans voix en boucle (§14.4). | MVP |
 | A6 | **Profils animaux sans données personnelles** : chaque enfant choisit un animal-avatar (pas de prénom), qui garde son journal et ses réglages d'aide. | Deux enfants, deux niveaux (§3.1, §23). | Remplacé : le niveau se choisit à l'écran avant chaque mission (15/12/2026) |
 | A7 | **Coin parent caché** : maintenir Start 3 s ouvre les réglages (volumes, assistance, qualité, profil). | Les enfants ne tombent pas dessus par hasard. | Phase 8 |
 | A8 | **Rituel de fin douce** (option parent, désactivé par défaut) : après N missions, le village « va dormir », lumière qui baisse lentement, au revoir. | Arrêter l'écran sans conflit. | Phase 8 |
-| A9 | **Jeu à deux sans multijoueur** : toutes les manettes branchées pilotent le même camion. | Le grand klaxonne ou choisit pendant que le petit conduit, sans mode à coder. | MVP |
+| A9 | **Jeu à deux sans multijoueur** : toutes les manettes branchées pilotent la même camionnette. | Le grand klaxonne ou choisit pendant que le petit conduit, sans mode à coder. | MVP |
 | A10 | **Vibration légère** (option, désactivée par défaut) : une impulsion douce à la livraison si la manette la supporte. | Retour tactile agréable. | Phase 8 |
 | A11 | **Lumière fixe** : pas de cycle jour/nuit. | Aucun changement de luminosité (§5.6). | MVP |

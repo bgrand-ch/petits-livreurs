@@ -4,9 +4,11 @@ import type { GameStateId } from '../game/GameState';
 import type { MissionDef } from '../game/mission/Mission';
 import type { MissionRunner } from '../game/mission/MissionRunner';
 import type { DeliveryJournal } from '../game/progression/DeliveryJournal';
+import type { LetterProgress } from '../game/progression/learning';
 import type { Garage } from '../game/progression/Garage';
 import type { MenuSelection } from '../game/progression/MenuSelection';
 import type { Sticker } from '../game/progression/stickers';
+import type { TrainingRunner } from '../game/training/TrainingRunner';
 
 /** Read-only view of the game given to every UI screen each frame. */
 export interface UiContext {
@@ -18,11 +20,16 @@ export interface UiContext {
   /** Mission currently loaded (being played, or last played), and its level. */
   readonly mission: MissionDef;
   readonly level: LevelId;
-  /** Every mission shown on the village map; the map's last card is the journal. */
+  /** Every mission of the village map (shown once the training is done); the last card is the training. */
   readonly missions: readonly MissionDef[];
   readonly mapSelection: MenuSelection;
-  /** Level cards (index 0 = level 1). */
+  /** The training being played, if any (its button prompt shows while driving). */
+  readonly training: TrainingRunner | null;
+  /** Level cards: the levels open for the mission picked, and the selected card. */
   readonly levelSelection: MenuSelection;
+  readonly levelOptions: readonly LevelId[];
+  /** Letters on the signs of the mission being played (level 5+), or null for pictures. */
+  readonly letters: LetterProgress | null;
   /** Decoration choices of the journal (roof sticker, colour). */
   readonly garage: Garage;
   /** Sticker on the vehicle roof, if any. */
@@ -32,6 +39,8 @@ export interface UiContext {
   /** Colour currently painted on the vehicle. */
   readonly vehicleColour: string;
   readonly gamepadConnected: boolean;
+  /** The optional little tune is on. */
+  readonly music: boolean;
 }
 
 /** `<img>` markup for an inline SVG icon. Icons are our own constants: safe to inject. */

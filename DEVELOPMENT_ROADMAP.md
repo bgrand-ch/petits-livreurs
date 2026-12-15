@@ -19,11 +19,11 @@ Phases du GDD §25. Une case n'est cochée que si la définition de « terminé 
 - [x] Lumière douce et fixe (A11), ombres selon la qualité
 - [x] Caméra de suivi amortie, rotation plafonnée à 45°/s ; vue d'ensemble pour la carte
 
-## Phase 2 — Camion et conduite ✅
+## Phase 2 — Camionnette et conduite ✅
 
-- [x] Camion provisoire en primitives arrondies, roues animées
+- [x] Camionnette provisoire en primitives arrondies, roues animées
 - [x] Avance lente par défaut, accélération (A), freinage (B), jamais de marche arrière
-- [x] Direction assistée par 5 voies virtuelles : une pression change de voie, le camion y reste, sans rappel au centre (retour du test manette). Sortie de route impossible (vérifié par fuzz).
+- [x] Direction assistée par 5 voies virtuelles : une pression change de voie, la camionnette y reste, sans rappel au centre (retour du test manette). Sortie de route impossible (vérifié par fuzz).
 - [x] Arrêt assisté (bifurcation, arrivée)
 
 ## Phase 3 — Commandes et marchandises ✅
@@ -31,7 +31,7 @@ Phases du GDD §25. Une case n'est cochée que si la définition de « terminé 
 - [x] Catalogue (glace, gâteau, fleur, pomme), inventaire
 - [x] Écran de commande (Monsieur Ours et deux glaces)
 - [x] Écran de chargement : mauvais produit refusé en douceur, produit en trop refusé
-- [x] Marchandise visible sur le camion (A2)
+- [x] Marchandise visible sur la camionnette (A2)
 
 ## Phase 4 — Navigation ✅
 
@@ -62,7 +62,7 @@ Phases du GDD §25. Une case n'est cochée que si la définition de « terminé 
 ## Phase 7 — Contenu et pédagogie ✅
 
 - [x] Les six commerces (§7.3), leurs personnages et 21 marchandises (icônes et modèles 3D)
-- [x] Six missions en données (deux trains, quatre camions) ; depuis la phase 7b, le tracé est généré (voir ci-dessous)
+- [x] Six missions en données (deux trains, quatre camionnettes) ; depuis la phase 7b, le tracé est généré (voir ci-dessous)
 - [x] Trois niveaux choisis à l'écran avant chaque mission (`config/levels.ts`) : aide dès le début (1), commande en chiffres et panneaux en lettres (3)
 - [x] Carnet : stickers des personnages, marchandises livrées, couleurs du véhicule (récompenses décoratives, carnet v2 avec migration)
 - [x] A4 Klaxon qui fait réagir les animaux (canard, chat, chien)
@@ -75,30 +75,68 @@ Retour de test du 15/12/2026 : la carte et le monde montraient trop d'informatio
 - [x] Monde rond dessiné courbé (`rendering/curvedWorld.ts`, `WORLD.curvature`) : l'horizon cache ce qui est loin, on ne voit jamais le bout
 - [x] Route générée morceau par morceau pendant la conduite (`game/route/RouteGenerator.ts`) : quelques morceaux devant, rien derrière ; les morceaux montent doucement du sol et y redescendent
 - [x] Une erreur mène à un court détour (avec un animal), puis à une **nouvelle** bifurcation avec le même panneau : aucune boucle visible ; après 3 erreurs de suite au même endroit, le détour mène plus loin (toujours terminable)
-- [x] Recettes de parcours par véhicule et par niveau (`ROUTES` dans `config/levels.ts`) : le train, pour le plus petit, n'a pas de bifurcation aux niveaux 1 et 2 ; le camion, pour le plus grand, en a 1 à 2, avec **trois chemins** au niveau 3 (↑ = tout droit)
+- [x] Recettes de parcours par véhicule et par niveau (`ROUTES` dans `config/levels.ts`) : le train, pour le plus petit, n'a pas de bifurcation aux niveaux 1 et 2 ; la camionnette, pour le plus grand, en a 1 à 2, avec **trois chemins** au niveau 3 (↑ = tout droit)
 - [x] Chaque partie rejouée donne une nouvelle route (graine déterministe : mission, niveau, numéro de partie)
 - [x] Panneau de bifurcation à 2 ou 3 tableaux au bord de la route, cartes de direction assorties à l'écran
 - [x] Menu en carrousel : un seul personnage à la fois avec son commerce et son véhicule, ← → pour changer, le carnet en dernier, plus d'étoiles sur le menu
-- [x] Carnet : un sticker gagné se colle sur le toit du camion ou de la locomotive (↑ ↓ : rangée sticker ou couleur, ← → : choix)
+- [x] Carnet : un sticker gagné se colle sur le toit de la camionnette ou de la locomotive (↑ ↓ : rangée sticker ou couleur, ← → : choix)
 
 ## Phase 7c — Packs CC0, routes variées et vie du monde ✅
 
 Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (le jeu s'adapte aux packs, pas l'inverse).
 
-- [x] Modèles 3D Kenney CC0 (`assets/models/`, liste dans `config/models.ts`, chargés une fois par `rendering/ModelLibrary.ts`) : camion, train, personnages, animaux, marchandises, arbres, décor, maisons, commerces
+- [x] Modèles 3D Kenney CC0 (`assets/models/`, liste dans `config/models.ts`, chargés une fois par `rendering/ModelLibrary.ts`) : camionnette, train, personnages, animaux, marchandises, arbres, décor, maisons, commerces
 - [x] Personnages et marchandises adaptés aux packs : Monsieur Ours (ours polaire), Madame Girafe au marché, Madame Abeille fleuriste ; jouets = petits véhicules ; la fleuriste fait travailler les couleurs des fleurs
 - [x] Icônes rendues depuis les modèles (`npm run icons`, captures PNG dans `assets/icons/`) ; boutons de manette du pack Input Prompts
 - [x] Routes variées : goudron, terre, herbe ; ponts au-dessus d'un ruisseau, tunnels sous une colline
-- [x] Bas-côté : le camion peut rouler à côté de la route, plus lentement, et y revient tout seul après 3 s
-- [x] Trous, bosses et flaques (camion seulement) ; une marchandise peut tomber (bosse rapide ou bas-côté), elle reste sur la route et se ramasse en passant dessus ; si elle est manquée, la réserve couvre la livraison (toujours terminable)
+- [x] Bas-côté : la camionnette peut rouler à côté de la route, plus lentement, et y revient tout seul après 3 s
+- [x] Trous, bosses et flaques (camionnette seulement) ; une marchandise peut tomber (bosse rapide ou bas-côté), elle reste sur la route et se ramasse en passant dessus ; si elle est manquée, la réserve couvre la livraison (toujours terminable)
 - [x] Vie calme : animaux et personnages qui respirent, regardent le véhicule et bougent un peu, un seul à la fois
 - [x] Ciel en dégradé avec nuages lents ; ronronnement du moteur, chants d'oiseaux rares, sons d'interface du UI Pack
 - [x] Retours de test : un tunnel ne se place que sur une portion presque droite (sa colline ne ressort plus du sol dans les virages) ; le train n'a plus qu'un wagon, à plancher en bois, et la marchandise est posée sur le plancher
 - [x] Menu : le carrousel ne montre que les missions ; A choisit la mission, B ouvre le carnet (stickers et couleurs) ; tous les boutons suivent le même modèle (voir l'architecture, « Système de design de l'interface »)
 - [x] Interface pour un enfant de 6 ans : A (action) à gauche et B à droite, même taille ; lettre et image côte à côte ; manette / clavier en images ; icônes des packs (UI Pack, Input Prompts, modèles rendus) ; badge d'information distinct des boutons
 - [x] Chargement : la marchandise vole jusqu'au véhicule, confettis, départ automatique
+- [x] Départ : la caméra montre d'abord le véhicule en plongée sur le côté, puis glisse derrière lui ; petit coup de klaxon
+- [x] Livraison vivante : le personnage mange, sent ou joue avec la livraison, puis saute de joie
+- [x] Surprises de la route : animal qui surgit d'un buisson, perroquet qui s'envole, poisson qui saute sous un pont
+- [x] Bosses rigolotes : double rebond, écrasement et étirement, marchandise qui saute, « boing »
+- [x] Aléatoire : commande et étagère tirées à chaque partie dans les limites du niveau, phrase construite ; ambiance été, printemps ou automne
+- [x] Aucun élément du décor dans un autre, y compris entre morceaux de route ; trajectoire du perroquet dégagée (tests)
+- [x] Ambiance d'été (champs, melons, tente, nénuphars) ; nuages visibles qui glissent ; mini-vagues sur l'eau
+- [x] 12 marchandises de plus (Food Kit) ; maisons habitées (chemin, jardinières) ; commerces habillés ; barrières en planches sur les ponts
+- [x] Le village qui s'embellit (une décoration par mission réussie) ; album des amis dans le garage
+- [x] Voix des animaux au klaxon, ballon qui s'envole, canetons au pont ; gouttes dans les flaques ; station de lavage ; vase de Madame Abeille
+- [x] Les bâtiments font face au joueur (moulin orienté par ses ailes)
+- [x] ~~Mode promenade~~ remplacé par l'**entraînement** (train puis camionnette, un geste à la fois, seule carte au premier lancement, rejouable) ; pause avec retour à l'accueil (B) et musique (Y) ; plus rien sous la pause
+- [x] Mascotte qui saute de joie à la livraison et sursaute sur les bosses ; petite musique optionnelle (coupée par défaut)
+- [x] Tunnel sous une petite montagne rocheuse ; petites collines d'herbe ; canetons tournés vers la route ; village visible seulement autour du dépôt
+- [x] Vitesse choisie (standard, plus vite, au pas), retour à la vitesse standard après 4 s ; caméra qui s'incline dans les virages
+- [x] Packs Fantasy Town, Watercraft, Holiday, Toy Car, Survival : hiver, étals, fontaine du départ, barque, voitures jouets, décor ; audit des proportions
+- [x] Routes goudronnées ou en terre seulement ; nuances de l'herbe et du ciel ; garage en trois onglets (couleur, mascotte, amis), choix du klaxon retiré
+- [x] Passage à niveau : cloche, barrières, petit train qui traverse, la camionnette attend puis repart (camionnette seulement)
+- [x] Ouvrages plus fréquents (station de lavage, pont, tunnel, passage à niveau) ; marchandise tombée qui réapparaît plus loin devant ; secousses dans l'herbe ; chemins non choisis gardés plus longtemps ; couches de la route plus espacées (aucun scintillement aux bifurcations)
+- [x] Lisibilité des menus : touches en relief, cartes à regarder plates, véhicule dans sa carte au chargement ; décor équilibré gauche/droite ; horizon sans tache bleue
 - [x] Micro-animations : arbres et plantes au vent, fumée des cheminées, ailes du moulin ; les animaux n'agitent plus les pattes et regardent lentement autour d'eux ; mascotte du sticker sur le toit
 - [x] Plus d'assets : moulin (Hexagon), citrouilles, melons, tonneaux, haies, arbres Suburban ; panneaux en relief ; mare et bouts de route qui suivent la courbure ; wagon à plancher en bois sans bogie qui traverse
+
+## Phase 7d — Pédagogie et tournée ✅
+
+- [x] Échelle de six niveaux, une nouveauté par marche : aide visible, plus d'objets, points du dé, chiffres, lettres, tournée. Les niveaux 1 à 3 sont ouverts ; les suivants s'ouvrent après deux réussites. Le train s'arrête au niveau 3 (`config/levels.ts`, `progression/learning.ts`).
+- [x] Lettres dans un ordre fixe (G, S, F, T, P, C), dites avec leur mot (« G, comme glace ») : deux au départ, une de plus toutes les trois réussites, image qui rétrécit avec l'habitude. Onglet « mes lettres » dans le carnet.
+- [x] Panneaux de la boulangerie (croissant) et du magasin de jouets (tracteur) alignés sur le mot de leur lettre.
+- [x] Un objet d'un autre commerce dit où il va (« Ça, c'est pour Monsieur Lion, au glacier ! »).
+- [x] Tournée de deux clients (camionnette, niveau 6) : une carte et une moitié de benne par client, l'enfant choisit qui livrer en premier, livraison partielle, puis route vers le second client.
+- [x] Tests : fuzz de la tournée (générateur et runner), ouverture des niveaux, progression des lettres, carnet ; e2e niveau 5 (lettres et chiffres) et tournée (captures 35 à 41).
+- [x] Rails du passage à niveau subdivisés : ils suivent la courbure et ne s'enfoncent plus dans le sol.
+- [x] Sept missions (3 en train, 4 en camionnette), le carrousel alterne en commençant par le train ; nouveau marchand de fruits de Monsieur Singe (B comme banane), verger au village.
+- [x] Lavage en vrai petit spectacle (mousse, brosses, rinçage, étincelles), sans toit qui cache la camionnette ; chaque action a son bruitage et sa petite phrase.
+- [x] Passage à niveau : barrières qui se lèvent vraiment, voie de 45 m de chaque côté (couloir libre de décor), train plus calme.
+- [x] Album : un animal n'y entre qu'une fois klaxonné (le petit défi) ; les commerçants n'y sont plus (onglet des mascottes).
+- [x] Carte « Entraînement » : un cône de chantier en 3D au lieu de l'icône de manette.
+- [x] Accessoires des commerces sur les côtés de la maison : plus rien ne s'enfonce dans le commerçant ou le quai.
+- [x] Comptoir des commerces : une vraie table en bois du pack (banc d'étal) où se posent les marchandises livrées.
+- [x] Huit missions (4 en train, 4 en camionnette), une sur deux exactement ; nouveau marchand de légumes de Madame Chenille (M comme maïs), potager au village.
 
 ## Phase 8 — Audio, confort et optimisation ⏳
 
@@ -110,6 +148,21 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - [ ] Détection automatique de la qualité ; mesures sur Raspberry Pi 4/5
 - [ ] Tests hors ligne prolongés
 - [ ] Version finale de production : premiers essais par les enfants (§24.5)
+
+## À discuter (retours du 15/12/2026)
+
+- **Inclusion** : garder « Petits Livreurs » au masculin, mais veiller à la mixité filles et garçons dans les personnages, les joueurs et les couleurs, sans tout dupliquer.
+- **Gare de départ du train** : aujourd'hui le train part de l'herbe puis rejoint les rails ; il devrait partir d'une vraie gare.
+- **Herbe et ciel sans nuances** : univers plat et lisse. Ajouter des nuances ou textures, de petites collines et bosses d'herbe, de petits champs (carottes ou autres).
+- **Menu pause** : fait, retour à l'accueil (B), continuer (A), musique (Y), plus rien dessous. Reste à afficher le commerçant et son accessoire comme sur l'écran du choix du niveau, et à alléger l'icône de pause noire.
+- **Départ et arrivée** : leur donner à chacun un décor et un style bien à eux, distincts du reste du monde.
+
+## Idées pour plus tard (décision du 15/12/2026)
+
+- **Atelier à l'arrivée** : ranger l'étal par couleur ou par taille (tri, comparaison).
+- **Petites histoires sur trois missions** : un besoin d'un personnage (par exemple un pont cassé : apporter des planches), entraide et conséquences visibles.
+- **Jouer à deux** : le train du plus petit apporte la marchandise à la gare, la camionnette du plus grand la livre au magasin. Coûteux sur Raspberry Pi.
+- **Refusé** : une chaîne « de la ferme au magasin » (récolte). Le jeu reste un simple jeu de livraison éducatif, pas un simulateur agricole.
 
 ## Améliorations connues (petites)
 

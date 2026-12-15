@@ -7,7 +7,11 @@ export const PALETTE = {
   sky: '#cfe8f3',
   skyHorizon: '#e6f3f6',
   skyZenith: '#9fcdea',
+  /** Soft warm glow of the sky on the sun's side. */
+  skyGlow: '#fff1d8',
   cloud: '#ffffff',
+  /** Soft blue-grey underside of the clouds, for their volume. */
+  cloudShade: '#dde8f2',
   ground: '#b7d3a8', // sage green
   /** Grass parts of the pack models (bush leaves, flower stems): the meadow green. */
   packGrass: '#79b956',
@@ -21,15 +25,32 @@ export const PALETTE = {
   // Varied roads (user request 15/12/2026)
   roadDirt: '#d2a679',
   roadDirtEdge: '#c49468',
-  roadGrass: '#a9cf8a',
-  roadRut: '#c9a77e',
   hazardHole: '#7a5a43',
   hazardHoleRim: '#b08968',
   hazardBump: '#c49468',
   water: '#8cc8e8',
   waterBank: '#c9b48e',
   hillGrass: '#9fc98a',
+  /** Winter ambiance: the meadow and the little hills under the snow. */
+  snowGround: '#eef3f6',
+  snowHill: '#f6f9fb',
   tunnelStone: '#c9c2b4',
+  /** The paved square in front of the shop (the arrival's own ground). */
+  plaza: '#e6d9c3',
+  /** The red buffer stop at the end of the station track. */
+  bufferStop: '#e8837a',
+  /** Level crossing barrier: soft red and white stripes. */
+  barrierRed: '#e8837a',
+  barrierWhite: '#fdfaf3',
+  /** The little rocky mountain the tunnel goes through. */
+  mountainRock: '#b3aa9b',
+  // Car wash: pastel posts, two soft rollers, white bubbles
+  washPost: '#a9cfe8',
+  washRollerA: '#f6a9c0',
+  washRollerB: '#9cd39a',
+  bubble: '#ffffff',
+  washWater: '#8fcff2',
+  washSparkle: '#fff1a8',
 
   // Toy houses
   roof: ['#e08e79', '#7fa7c9', '#c98fb0', '#d9a066'] as const,
@@ -44,7 +65,7 @@ export const PALETTE = {
    * then one per mission completed for the first time. Soft pastels only. The chosen colour paints
    * the truck cab and the locomotive cab: "my vehicle".
    */
-  vehicleColours: ['#f28c6f', '#7fb3d9', '#9cd39a', '#f7d26a', '#c9a7e0', '#f6a9c0', '#7fcfc4'] as const,
+  vehicleColours: ['#f28c6f', '#7fb3d9', '#9cd39a', '#f7d26a', '#c9a7e0', '#f6a9c0', '#7fcfc4', '#e8b98a', '#a9b8f0'] as const,
 
   // Toy train and rails
   rail: '#9aa3b5',
@@ -75,4 +96,6 @@ export const PALETTE = {
   uiBackground: '#fdfaf3',
   uiInk: '#4a4a5a',
   uiAccent: '#7fb3d9',
+  /** A ticked item (loaded): soft green. */
+  uiCheck: '#7cc48a',
 } as const;

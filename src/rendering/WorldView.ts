@@ -1,6 +1,6 @@
+import type { EffectId } from '../config/audio';
 import { Group, Mesh, RingGeometry, Vector3, type Scene } from 'three';
 import { GAMEPLAY } from '../config/gameplay';
-import { LEVELS, type LevelId } from '../config/levels';
 import { PALETTE } from '../config/palette';
 import type { QualityProfile } from '../config/quality';
 import { WORLD } from '../config/world';
@@ -11,13 +11,22 @@ import { poseOnPath, type Pose } from '../game/driving/pose';
 import { distance, lerp, type Vec2 } from '../game/driving/vec2';
 import type { GameStateId } from '../game/GameState';
 import type { MissionDef } from '../game/mission/Mission';
-import type { RoadNetwork, Side } from '../game/navigation/RoadNetwork';
+import type { LandmarkShow } from '../game/mission/MissionRunner';
+import type { RoadNetwork, SegmentEnd, Side } from '../game/navigation/RoadNetwork';
 import { PLATFORM_HEIGHT, ShopView } from './buildings';
 import { CameraController, type CameraMode } from './CameraController';
 import { setCurveCentre } from './curvedWorld';
 import { MaterialLibrary } from './materials';
 import { ahead, FACE_TRACK_FROM_LEFT, PieceView, place, RAIL_TOP, ROAD_HEIGHT, sideways, stationCentre } from './PieceView';
 import { CreatureView } from './CreatureView';
+import { DeliveryDelight } from './DeliveryDelight';
+import { VillageView } from './VillageView';
+import { Splash } from './Splash';
+import type { VillageDecoration } from '../game/progression/village';
+import type { LetterProgress } from '../game/progression/learning';
+import type { Ambiance } from '../config/models';
+import { updateWater } from './water';
+import { meadowMaterial } from './ground';
 import type { ModelSource } from './ModelLibrary';
 import { TrainView } from './TrainView';
 import { TruckView } from './TruckView';
@@ -47,30 +56,70 @@ export interface WorldModel extends VehicleState {
   readonly vehicleColour: string;
   /** Character of the sticker chosen for the vehicle roof (a little mascot), if any. */
   readonly roofMascot: KeeperId | null;
+  /** Village decorations earned so far, shown around the depot. */
+  readonly village: readonly VillageDecoration[];
+  /** This play's ambiance: in winter the meadow and the hills turn white with snow. */
+  readonly ambiance: Ambiance;
+  /** The landmark show in progress (level crossing, car wash), if any. */
+  readonly show: LandmarkShow | null;
+  /** The client being driven to (index in the world's clients), or null on a tour before the choice. */
+  readonly stop: number | null;
   /** Wave progress of a friendly animal, null when still (appendix A4). */
   readonly animalProgress: (id: string) => number | null;
   /** Items lying on the road after falling off the truck. */
   readonly fallen: readonly FallenItem[];
   /** Bumps taken so far: each new one bounces the truck. */
   readonly bumpCount: number;
+  /** Items fallen off so far, and the last one: each new one tumbles off the truck. */
+  readonly dropCount: number;
+  readonly lastDrop: ProductId | null;
+  /** Time on the grass, as a share of the time before an item falls (≥ 1: it may fall). */
+  readonly offRoadWarning: number;
+  /** Puddles driven through: a few drops splash on each new one. */
+  readonly splashCount: number;
 }
 
 /** The truck goes down from the raised road onto the grass over this lateral distance. */
 const ROAD_EDGE_SOFTNESS = 0.6;
-const BUMP = { height: 0.16, duration: 0.45 };
-/** On the grass: a soft rumble, never a shake. */
-const RUMBLE = { height: 0.025, frequency: 3, roll: 0.06 };
+/**
+ * A funny bump (user request "bosses rigolotes"): a damped double bounce with cartoon squash and
+ * stretch, the cargo hopping a moment later. Soft and short: fun, never a shake.
+ */
+const BUMP = { height: 0.32, duration: 1.1, hops: 2.5, damping: 3.2, squash: 0.08, cargoHop: 0.22, cargoLag: 0.08 };
+/**
+ * On the grass (user feedback): little irregular jolts, like a bumpy meadow, so the child feels
+ * "this is not the road". The cargo jiggles more and more as an item is about to fall. Small and
+ * quick: a tremble, never a shake.
+ */
+const RUMBLE = { height: 0.045, frequencies: [7.3, 11.9, 4.1], roll: 0.06, jitterRoll: 0.025, cargo: 0.05, cargoWarning: 0.09 };
+/**
+ * An item falling off (user request): it jumps off the back of the truck with a spin, lands on the
+ * grass, shrinks away; then it pops up ahead on the road, where the child can pick it up.
+ */
+const TUMBLE = { start: 1.1, back: 2.2, side: 1.2, up: 2.6, gravity: 9, duration: 0.9, shrinkFrom: 0.6, spin: 7 };
+/** The vehicle lifts its nose a little when speeding up, dips it when slowing down (rad per m/s², eased). */
+const PITCH = { gain: 0.022, max: 0.05, response: 5 };
 /** Cargo leaning in turns (GDD §8.3): a hint to slow down, never a fall by itself. */
 const SWAY = { gain: 0.035, max: 0.14, response: 4 };
-const FALLEN = { scale: 1.6, dropHeight: 1.4, bounce: 0.25, dropDuration: 0.8, bob: 0.06, bobPeriod: 2.4, spin: 0.6 };
+const FALLEN = { scale: 1.6, dropHeight: 1.4, bounce: 0.25, dropDuration: 0.8, bob: 0.06, bobPeriod: 2.4, spin: 0.6, appearDelay: 0.7 };
 
 /** Farther than this between two steps is a restart or a new mission: no interpolation. */
 const MAX_INTERPOLATED_JUMP = 1;
 const SHOP_SETBACK = 5.2;
 const STATION_SHOP_SIDE = -7;
 const STATION_KEEPER_SIDE = -2.6;
+/** On a tour, the keeper of the first shop waits on the verge, beside the van. */
+const ROADSIDE_KEEPER_SIDE = -3.2;
 const GROUND_RINGS = 28;
 const GROUND_SEGMENTS = 72;
+
+/** A client of the trip: its mission, shop and keeper, and the road piece its shop stands at. */
+interface Client {
+  readonly mission: MissionDef;
+  readonly shop: ShopView;
+  readonly keeper: CreatureView;
+  destination: string | null;
+}
 
 interface Moving {
   readonly view: PieceView;
@@ -91,42 +140,68 @@ export class WorldView {
   private readonly ground: Mesh;
   private readonly vehicle: VehicleView;
   private readonly groundHeight: number;
-  private readonly shop: ShopView;
-  private readonly keeper: CreatureView;
+  /** Each client of the trip with its shop and keeper (two on a tour). */
+  private readonly clients: readonly Client[];
+  /** The keeper enjoying the delivery once it is complete. */
+  private readonly delight: DeliveryDelight;
+  /** The village around the depot, prettier with each mission completed. */
+  private readonly village: VillageView;
+  private readonly splash: Splash;
+  private ambiance: Ambiance = 'summer';
+  /** The meadow under the whole world: soft patches and grain (its own material). */
+  private readonly meadow = meadowMaterial(PALETTE.ground);
+  private splashesSeen = 0;
   /** Time until the world may start one small idle move of a creature (one at a time, GDD §5.3). */
   private idleTimer: number = WORLD.life.idleEvery;
-  private readonly signStyle;
   private networkVersion = -1;
-  private destination: string | null = null;
+  /** The client whose shop the vehicle is at, or was last at (its keeper waves and enjoys). */
+  private host = 0;
   private vehicleColour = '';
   private previousState: GameStateId | null = null;
   private focusPoint: Vec2 = { x: 0, z: 0 };
   private readonly fallenViews = new Map<number, { root: Group; age: number }>();
   private bumpsSeen = 0;
+  private dropsSeen = 0;
+  private readonly tumbles: { root: Group; age: number; velocity: Vector3 }[] = [];
   private bumpTime = Infinity;
   private motionTime = 0;
   private lastHeading = 0;
   private cargoTilt = 0;
+  private lastSpeed = 0;
+  private pitch = 0;
 
   constructor(
     private readonly scene: Scene,
-    private readonly mission: MissionDef,
-    level: LevelId,
+    private readonly stops: readonly MissionDef[],
+    private readonly letters: LetterProgress | null,
     private readonly network: RoadNetwork,
     private readonly quality: QualityProfile,
     aspect: number,
     private readonly models: ModelSource,
+    private readonly playEffect: (effect: EffectId) => void,
   ) {
     this.camera = new CameraController(aspect);
-    const train = mission.vehicle === 'train';
+    this.delight = new DeliveryDelight(models, playEffect);
+    this.village = new VillageView(models, this.materials);
+    scene.add(this.village.root);
+    this.splash = new Splash(this.materials.get(PALETTE.water));
+    scene.add(this.splash.root);
+    const train = this.vehicleId === 'train';
     this.vehicle = train ? new TrainView(models) : new TruckView(models);
     this.groundHeight = train ? RAIL_TOP : ROAD_HEIGHT;
-    this.signStyle = LEVELS[level].signStyle;
-    this.shop = new ShopView(mission.shop, this.signStyle, this.materials, models);
-    this.keeper = new CreatureView(KEEPER_MODELS[SHOPS[mission.shop].keeper], models);
-    this.ground = new Mesh(groundGeometry(), this.materials.get(PALETTE.ground));
+    this.clients = stops.map((mission) => ({
+      mission,
+      shop: new ShopView(mission.shop, letters, this.materials, models),
+      keeper: new CreatureView(KEEPER_MODELS[SHOPS[mission.shop].keeper], models),
+      destination: null,
+    }));
+    this.ground = new Mesh(groundGeometry(), this.meadow);
     this.ground.receiveShadow = true;
     scene.add(this.ground, this.vehicle.root);
+  }
+
+  private get vehicleId(): MissionDef['vehicle'] {
+    return this.stops[0]!.vehicle;
   }
 
   /** Point the light and shadows should follow: the vehicle. */
@@ -147,28 +222,56 @@ export class WorldView {
     const travelled = blend(model.previous.drive.distance, model.drive.distance);
     this.vehicle.sync(pose, this.groundHeight * this.roadContact(model), travelled, blend(model.previous.drive.yaw, model.drive.yaw));
     this.vehicle.setMotion(this.motion(dt, pose, model));
+    this.syncTumbles(dt, model);
     this.syncFallen(dt, model.fallen);
     this.vehicle.setCargo(model.cargo);
     if (model.vehicleColour !== this.vehicleColour) {
       this.vehicleColour = model.vehicleColour;
       this.vehicle.setColour(model.vehicleColour);
     }
+    updateWater(dt);
+    this.village.set(model.village);
+    if (model.ambiance !== this.ambiance) this.setAmbiance(model.ambiance);
+    this.village.update(dt);
+    if (model.splashCount !== this.splashesSeen) {
+      this.splashesSeen = model.splashCount;
+      if (model.splashCount > 0) this.splash.start(pose);
+    }
+    this.splash.update(dt);
     this.vehicle.setRoofMascot(model.roofMascot);
     this.vehicle.animate(dt);
-    this.shop.setDelivered(model.delivered);
+    // Each shop shows on its counter what it received (a tour has two shops).
+    for (const client of this.clients) client.shop.setDelivered(model.delivered.filter((id) => client.mission.goods.includes(id)));
+    if (model.stop !== null && (model.state === 'ARRIVAL' || model.state === 'DELIVERY' || model.state === 'MISSION_COMPLETE')) this.host = model.stop;
+    const host = this.clients[this.host]!;
 
-    if (model.state !== this.previousState && (model.state === 'ARRIVAL' || model.state === 'MISSION_COMPLETE')) {
-      this.keeper.wave(); // Welcome on arrival, thanks after the delivery (GDD §13.1).
+    // Departure: first admire the vehicle from its side, then the camera glides behind it.
+    if (model.state === 'DRIVING' && this.previousState === 'LOADING') this.camera.startIntro();
+    if (model.state !== this.previousState) {
+      if (model.state === 'ARRIVAL') host.keeper.wave(); // Welcome on arrival (GDD §13.1).
+      if (model.state === 'DRIVING' && this.previousState === 'DELIVERY') host.keeper.wave(); // A tour: goodbye, see you!
+      if (model.state === 'MISSION_COMPLETE') this.vehicle.cheer(); // the roof mascot is happy too
+      // Delivery done: the keeper enjoys what the child brought (eats, arranges or plays), then hops.
+      const product = model.delivered[0];
+      if (model.state === 'MISSION_COMPLETE' && product) this.delight.start(SHOPS[host.mission.shop].delight, product, host.keeper.root);
+      else if (model.state === 'MISSION_COMPLETE') host.keeper.wave();
+      if (this.previousState === 'MISSION_COMPLETE') this.delight.stop();
     }
     this.previousState = model.state;
-    this.keeper.update(dt, model.segmentId === this.destination ? pose.position : null);
+    if (this.delight.update(dt)) host.keeper.wave();
+    for (const client of this.clients) {
+      const looking = client === host ? this.delight.lookTarget() : null;
+      client.keeper.update(dt, looking ?? (model.segmentId === client.destination ? pose.position : null));
+    }
 
     for (const [id, piece] of this.pieces) {
       piece.updateSign(dt, id === model.segmentId ? model.signHint : null);
-      piece.updateLife(dt, model.animalProgress, pose.position);
+      piece.updateLife(dt, model.animalProgress, pose.position, model.show);
     }
+    // The village belongs to the depot: shown while the start road is there, never under a later road.
+    this.village.root.visible = [...this.pieces.values()].some((piece) => piece.isDepot);
     this.updateIdleLife(dt, pose.position);
-    this.camera.update(dt, model.cameraMode, pose);
+    this.camera.update(dt, model.cameraMode, pose, model.drive.yaw, model.drive.speed);
   }
 
   // ---- Motion and fallen cargo ------------------------------------------------------------------
@@ -185,21 +288,77 @@ export class WorldView {
     if (model.bumpCount !== this.bumpsSeen) {
       this.bumpsSeen = model.bumpCount;
       this.bumpTime = 0;
+      this.vehicle.cheer(); // the roof mascot hops with a start
     }
     this.bumpTime += dt;
-    let bounce = this.bumpTime < BUMP.duration ? BUMP.height * Math.sin((Math.PI * this.bumpTime) / BUMP.duration) : 0;
+    const hop = (t: number): number => (t >= 0 && t < BUMP.duration ? Math.exp(-BUMP.damping * t) * Math.abs(Math.sin((Math.PI * BUMP.hops * t) / BUMP.duration)) : 0);
+    let bounce = BUMP.height * hop(this.bumpTime);
+    // Flattened as it lands, stretched at the top of each hop.
+    const squash = this.bumpTime < BUMP.duration ? -BUMP.squash * Math.exp(-BUMP.damping * this.bumpTime) * Math.cos((2 * Math.PI * BUMP.hops * this.bumpTime) / BUMP.duration) : 0;
     const onGrass = 1 - this.roadContact(model);
-    bounce += onGrass * RUMBLE.height * Math.abs(Math.sin(this.motionTime * Math.PI * RUMBLE.frequency)) * Math.min(1, model.drive.speed / DRIVING.cruiseSpeed);
-    const roll = Math.sign(model.drive.lateral) * RUMBLE.roll * (1 - Math.abs(onGrass * 2 - 1)); // Leans while crossing the edge.
+    // Irregular little jolts on the grass: a few quick waves summed, only their upper halves.
+    const moving = Math.min(1, model.drive.speed / DRIVING.cruiseSpeed);
+    const wave = (k: number): number => Math.sin(this.motionTime * Math.PI * 2 * RUMBLE.frequencies[k]!);
+    const jolt = Math.max(0, wave(0) * 0.5 + wave(1) * 0.3 + wave(2) * 0.4);
+    bounce += onGrass * moving * RUMBLE.height * jolt;
+    let roll = Math.sign(model.drive.lateral) * RUMBLE.roll * (1 - Math.abs(onGrass * 2 - 1)); // Leans while crossing the edge.
+    roll += onGrass * moving * RUMBLE.jitterRoll * wave(1);
+    // The cargo jiggles on the grass, more and more as an item is about to fall.
+    const warning = Math.min(1, Math.max(0, model.offRoadWarning));
+    let cargoHop = BUMP.cargoHop * hop(this.bumpTime - BUMP.cargoLag);
+    cargoHop += onGrass * moving * (RUMBLE.cargo + RUMBLE.cargoWarning * warning * warning) * Math.max(0, wave(0) * wave(2));
 
     const turn = dt > 0 ? Math.atan2(Math.sin(pose.heading - this.lastHeading), Math.cos(pose.heading - this.lastHeading)) / dt : 0;
     this.lastHeading = pose.heading;
     const target = Math.max(-SWAY.max, Math.min(SWAY.max, turn * model.drive.speed * SWAY.gain));
     this.cargoTilt += (target - this.cargoTilt) * Math.min(1, dt * SWAY.response);
-    return { bounce, roll, cargoTilt: this.cargoTilt };
+    // Nose up when speeding up, down when slowing: the child feels the acceleration.
+    const acceleration = dt > 0 ? (model.drive.speed - this.lastSpeed) / dt : 0;
+    this.lastSpeed = model.drive.speed;
+    const wantedPitch = Math.max(-PITCH.max, Math.min(PITCH.max, -acceleration * PITCH.gain));
+    this.pitch += (wantedPitch - this.pitch) * Math.min(1, dt * PITCH.response);
+    return { bounce, roll, cargoTilt: this.cargoTilt, squash, cargoHop, pitch: this.pitch };
   }
 
-  /** Fallen items lie on the road: they drop in with a little bounce, then turn slowly to be seen. */
+  /** A new item off the truck: it jumps off the back with a spin, lands and shrinks away. */
+  private syncTumbles(dt: number, model: WorldModel): void {
+    if (model.dropCount !== this.dropsSeen) {
+      this.dropsSeen = model.dropCount;
+      if (model.lastDrop && model.dropCount > 0) {
+        const root = createProductMesh(model.lastDrop, this.models);
+        root.scale.setScalar(FALLEN.scale);
+        const at = this.vehicle.root.position;
+        const heading = this.vehicle.root.rotation.y;
+        root.position.set(at.x, at.y + TUMBLE.start, at.z);
+        // Backwards and a little to one side of the truck.
+        const side = model.dropCount % 2 === 0 ? -1 : 1;
+        const velocity = new Vector3(-Math.sin(heading) * TUMBLE.back + Math.cos(heading) * TUMBLE.side * side, TUMBLE.up, -Math.cos(heading) * TUMBLE.back - Math.sin(heading) * TUMBLE.side * side);
+        this.scene.add(root);
+        this.tumbles.push({ root, age: 0, velocity });
+      }
+    }
+    for (const tumble of [...this.tumbles]) {
+      tumble.age += dt;
+      tumble.velocity.y -= TUMBLE.gravity * dt;
+      tumble.root.position.addScaledVector(tumble.velocity, dt);
+      if (tumble.root.position.y <= this.groundHeight) {
+        tumble.root.position.y = this.groundHeight;
+        tumble.velocity.set(0, 0, 0);
+      }
+      tumble.root.rotation.x += TUMBLE.spin * dt * (tumble.velocity.lengthSq() > 0 ? 1 : 0);
+      const fade = Math.max(0, (tumble.age - TUMBLE.shrinkFrom) / (TUMBLE.duration - TUMBLE.shrinkFrom));
+      tumble.root.scale.setScalar(FALLEN.scale * Math.max(0.001, 1 - fade));
+      if (tumble.age >= TUMBLE.duration) {
+        tumble.root.removeFromParent();
+        this.tumbles.splice(this.tumbles.indexOf(tumble), 1);
+      }
+    }
+  }
+
+  /**
+   * Fallen items lie on the road: after the tumble they pop up ahead with a little bounce, then
+   * turn slowly to be seen.
+   */
   private syncFallen(dt: number, fallen: readonly FallenItem[]): void {
     for (const [id, view] of this.fallenViews) {
       if (fallen.some((item) => item.id === id)) continue;
@@ -215,11 +374,15 @@ export class WorldView {
         const at = poseOnPath(this.network.path(item.segmentId), item.s, item.lateral).position;
         root.position.set(at.x, this.groundHeight, at.z);
         this.scene.add(root);
-        view = { root, age: 0 };
+        view = { root, age: -FALLEN.appearDelay };
         this.fallenViews.set(item.id, view);
       }
       view.age += dt;
-      const t = Math.min(1, view.age / FALLEN.dropDuration);
+      view.root.visible = view.age >= 0;
+      // It pops up from nothing (it grows in), then drops onto the road with a little bounce.
+      const grow = Math.min(1, Math.max(0, view.age) / (FALLEN.dropDuration * 0.5));
+      view.root.scale.setScalar(FALLEN.scale * Math.max(0.001, grow));
+      const t = Math.min(1, Math.max(0, view.age) / FALLEN.dropDuration);
       const drop = (1 - t) * (1 - t) * FALLEN.dropHeight + Math.abs(Math.sin(t * Math.PI * 2)) * (1 - t) * FALLEN.bounce;
       view.root.position.y = this.groundHeight + drop + FALLEN.bob * Math.sin((view.age / FALLEN.bobPeriod) * Math.PI * 2);
       view.root.rotation.y += FALLEN.spin * dt;
@@ -233,13 +396,20 @@ export class WorldView {
     this.sinking.length = 0;
     this.rising.length = 0;
     // Model geometries belong to the model library and stay loaded for the next world.
-    for (const root of [this.vehicle.root, this.shop.root]) root.removeFromParent();
-    this.keeper.dispose();
+    this.vehicle.root.removeFromParent();
+    for (const client of this.clients) client.shop.root.removeFromParent();
+    this.delight.stop();
+    this.village.dispose();
+    this.splash.dispose();
+    for (const client of this.clients) client.keeper.dispose();
     for (const view of this.fallenViews.values()) view.root.removeFromParent();
     this.fallenViews.clear();
-    this.shop.dispose();
+    for (const tumble of this.tumbles) tumble.root.removeFromParent();
+    this.tumbles.length = 0;
+    for (const client of this.clients) client.shop.dispose();
     this.vehicle.dispose();
     this.ground.geometry.dispose();
+    this.meadow.dispose();
     this.materials.dispose();
     this.scene.remove(this.ground);
   }
@@ -269,7 +439,7 @@ export class WorldView {
         piece.setLift(-WORLD.sinkDepth);
         this.rising.push({ view: piece, time: 0 });
       }
-      if (piece.def.end.kind === 'destination') this.placeShop(id);
+      if (piece.def.end.kind === 'destination') this.placeShop(id, piece.def.end);
     }
   }
 
@@ -284,8 +454,8 @@ export class WorldView {
       def,
       path,
       {
-        vehicle: this.mission.vehicle,
-        signStyle: this.signStyle,
+        vehicle: this.vehicleId,
+        letters: this.letters,
         quality: this.quality,
         siblings,
         depot: distance(start, { x: 0, z: 0 }) < 0.01,
@@ -293,6 +463,7 @@ export class WorldView {
       },
       this.materials,
       this.models,
+      this.playEffect,
     );
   }
 
@@ -304,7 +475,8 @@ export class WorldView {
     this.idleTimer -= dt;
     if (this.idleTimer > 0) return;
     this.idleTimer = WORLD.life.idleEvery;
-    const near = [...this.pieces.values()].flatMap((piece) => piece.creatures).concat(this.keeper.root.parent ? [this.keeper] : []);
+    const keepers = this.clients.map((client) => client.keeper).filter((keeper) => keeper.root.parent !== null);
+    const near = [...this.pieces.values()].flatMap((piece) => piece.creatures).concat(keepers);
     const candidates = near.filter((creature) => {
       creature.root.getWorldPosition(WORLD_POSITION);
       return distance({ x: WORLD_POSITION.x, z: WORLD_POSITION.z }, vehicle) < WORLD.life.idleRadius;
@@ -342,24 +514,34 @@ export class WorldView {
     }
   }
 
-  /** The shop and its keeper stand at the newest destination, and rise and sink with it. */
-  private placeShop(id: string): void {
-    this.destination = id;
+  /** Winter covers the meadow and the little hills with snow; the other seasons keep them green. */
+  private setAmbiance(ambiance: Ambiance): void {
+    this.ambiance = ambiance;
+    const winter = ambiance === 'winter';
+    this.meadow.color.set(winter ? PALETTE.snowGround : PALETTE.ground);
+    this.materials.get(PALETTE.hillGrass).color.set(winter ? PALETTE.snowHill : PALETTE.hillGrass);
+  }
+
+  /** A client's shop and keeper stand at its destination, and rise and sink with it. */
+  private placeShop(id: string, end: Extract<SegmentEnd, { kind: 'destination' }>): void {
+    const client = this.clients.find((candidate) => candidate.mission.destinationSign === end.sign) ?? this.clients[0]!;
+    client.destination = id;
     const piece = this.pieces.get(id)!;
     const path = this.network.path(id);
-    piece.root.add(this.shop.root, this.keeper.root);
-    this.keeper.root.position.y = 0;
-    if (this.mission.vehicle === 'train') {
-      // The track runs on past the station, so the shop stands beside it.
+    const { shop, keeper } = client;
+    piece.root.add(shop.root, keeper.root);
+    keeper.root.position.y = 0;
+    if (this.vehicleId === 'train' || end.onward) {
+      // The track (or a tour's road) runs on past the stop, so the shop stands beside it.
       const centre = stationCentre(path, GAMEPLAY.arrivalStopMargin);
-      place(this.shop.root, sideways(centre, STATION_SHOP_SIDE), FACE_TRACK_FROM_LEFT);
-      place(this.keeper.root, sideways(poseOnPath(path, path.length - GAMEPLAY.arrivalStopMargin), STATION_KEEPER_SIDE), FACE_TRACK_FROM_LEFT);
-      this.keeper.root.position.y = PLATFORM_HEIGHT;
+      place(shop.root, sideways(centre, STATION_SHOP_SIDE), FACE_TRACK_FROM_LEFT);
+      place(keeper.root, sideways(poseOnPath(path, path.length - GAMEPLAY.arrivalStopMargin), this.vehicleId === 'train' ? STATION_KEEPER_SIDE : ROADSIDE_KEEPER_SIDE), FACE_TRACK_FROM_LEFT);
+      if (this.vehicleId === 'train') keeper.root.position.y = PLATFORM_HEIGHT;
     } else {
       // The road ends in front of the shop, the keeper waits beside the counter.
       const arrival = poseOnPath(path, path.length);
-      place(this.shop.root, ahead(arrival, SHOP_SETBACK), Math.PI);
-      place(this.keeper.root, sideways(ahead(arrival, 2.4), 3.4), Math.PI);
+      place(shop.root, ahead(arrival, SHOP_SETBACK), Math.PI);
+      place(keeper.root, sideways(ahead(arrival, 2.4), 3.4), Math.PI);
     }
   }
 

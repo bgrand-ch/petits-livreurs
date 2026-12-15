@@ -13,7 +13,7 @@ import {
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MATERIAL_COLOURS, modelUrl, type ModelSpec } from '../config/models';
+import { MATERIAL_COLOURS, MODEL_MATERIAL_COLOURS, modelUrl, type ModelSpec } from '../config/models';
 import { curved } from './curvedWorld';
 
 interface LoadedModel {
@@ -113,7 +113,7 @@ export class ModelLibrary implements ModelSource {
   private adopt(model: string, scene: Object3D, animations: AnimationClip[]): void {
     scene.traverse((child) => {
       if (!(child instanceof Mesh)) return;
-      child.material = Array.isArray(child.material) ? child.material.map((m) => this.matte(m)) : this.matte(child.material);
+      child.material = Array.isArray(child.material) ? child.material.map((m) => this.matte(m, model)) : this.matte(child.material, model);
       child.castShadow = true;
       child.receiveShadow = true;
     });
@@ -122,11 +122,11 @@ export class ModelLibrary implements ModelSource {
     this.models.set(model, { scene, animations, size: box.getSize(new Vector3()), centre: box.getCenter(new Vector3()), bottom: box.min.y });
   }
 
-  private matte(source: Material): MeshLambertMaterial {
+  private matte(source: Material, model: string): MeshLambertMaterial {
     let material = this.materials.get(source);
     if (!material) {
       const { map, color } = source as Material & { map?: Texture | null; color?: Color };
-      const tint = MATERIAL_COLOURS[source.name];
+      const tint = MODEL_MATERIAL_COLOURS[model]?.[source.name] ?? MATERIAL_COLOURS[source.name];
       const base = tint ? new Color(tint) : (color?.clone() ?? new Color('#ffffff'));
       // Kenney's untextured (unlit) kits store sRGB colours where glTF expects linear ones.
       if (!tint && !map && source.type === 'MeshBasicMaterial') base.convertSRGBToLinear();

@@ -50,6 +50,27 @@ export class Spin {
   }
 }
 
+/**
+ * Turns a model with sails so that its sails face local +Z, the front the game expects of every
+ * building (user feedback: buildings show their front to the player). Pack windmills turn their
+ * sails round X, so their front looks sideways: the sails' side is found from the turning part.
+ * Returns the model inside a holder that the caller places and turns like any building.
+ */
+export function faceSailsFront(model: Object3D): Object3D {
+  let sails: Object3D | null = null;
+  model.traverse((child) => {
+    if (!sails && /^rotate-x$/.test(child.name)) sails = child;
+  });
+  if (!sails) return model;
+  model.updateMatrixWorld(true);
+  const side = model.worldToLocal((sails as Object3D).getWorldPosition(new Vector3())).x;
+  const holder = new Group();
+  // Bring the sails' side (+X or −X) round to +Z.
+  model.rotation.y = side >= 0 ? -Math.PI / 2 : Math.PI / 2;
+  holder.add(model);
+  return holder;
+}
+
 const SMOKE = WORLD.life.smoke;
 /** Shared by every chimney: created once, never freed while the game runs (like the pieces' shared geometry). */
 const PUFF = {

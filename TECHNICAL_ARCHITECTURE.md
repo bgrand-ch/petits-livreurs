@@ -65,13 +65,15 @@ src/
 │   ├── inventory/           Inventory (chargement protégé, livraison garantie), FallingCargo (marchandise tombée, ramassage)
 │   ├── mission/             Mission (types), missions (données), MissionRunner
 │   ├── dialogue/lines.ts    phrases françaises
-│   └── progression/         DeliveryJournal (localStorage v2, migration v1), MenuSelection, stickers, Garage (sticker de toit + couleur)
+│   ├── training/            training (étapes en données), TrainingRunner (un geste à la fois, jamais bloquant)
+│   └── progression/         DeliveryJournal (localStorage v2, migration v1, `trained`, `wins`, `letters`), learning (échelle de niveaux, ordre des lettres),
+│                            MenuSelection, stickers, Garage (couleur, sticker de toit, amis, mes lettres)
 │   ├── scenery/             AnimalReactions (klaxon → salut d'un animal, A4)
 ├── rendering/               Renderer, Sky, WorldView, curvedWorld (monde rond), PieceView (un morceau de route ou de rails), roadMesh,
 │                            landmarks (pont, tunnel, trous et bosses), ModelLibrary (modèles glTF des packs), vehicleParts,
-│                            VehicleView, TruckView, TrainView, RoofMascot, SignView, signBoard, microLife, CreatureView (animaux et personnages),
+│                            VehicleView, TruckView, TrainView, RoofMascot, SignView, signBoard, microLife, DeliveryDelight, SurpriseView, CreatureView (animaux et personnages),
 │                            buildings, products, CameraController, materials, iconTexture
-├── audio/                   AudioManager, DialogueManager, BrowserVoicePlayer
+├── audio/                   AudioManager, DialogueManager, BrowserVoicePlayer, voiceChoice (voix française la plus naturelle, pure)
 └── ui/                      Screen, screens, Ui, styles.css
 tests/
 ├── unit/                    Vitest : logique, entrées, architecture, fuzz de mission
@@ -114,7 +116,7 @@ L'arborescence cible du GDD §17.4 est atteinte progressivement. Chaque module n
 | Pause, reprise | Start (9) | Échap, P |
 | Diriger, choisir | stick gauche ou croix | flèches |
 
-Toutes les manettes branchées sont fusionnées et pilotent le même camion (annexe A9). Débrancher la dernière manette met le jeu en pause.
+Toutes les manettes branchées sont fusionnées et pilotent la même camionnette (annexe A9). Débrancher la dernière manette met le jeu en pause.
 
 ## Conventions
 
@@ -127,16 +129,26 @@ Toutes les manettes branchées sont fusionnées et pilotent le même camion (ann
 
 Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui/screens.ts`) :
 
-- **Surfaces** : une carte (`.card`) est un fond crème (`--bg`), des coins arrondis (`--radius`) et une ombre douce (`--shadow`). La sélection est un **liseré bleu** (`--accent`) avec un léger soulèvement. L'aide est la **pulsation dorée** lente (`.pulse`, 2,4 s).
+- **Trois familles de surfaces, jamais mélangées** (retour de test du 15/12/2026 : un enfant doit voir ce qui se choisit) :
+  - **touche** (`.tile`) = à choisir. Touche de jouet en relief : fond crème, tranche plus foncée dessous. La touche sélectionnée se soulève et prend le liseré bleu (« tu es ici », sans flèche en plus : retour utilisateur), avec un petit A dans le coin quand A la prend (`.press-a`). Exemples : carte de mission, niveaux, produits de l'étagère, chemins des bifurcations, onglets et choix du garage ;
+  - **information** (`.info`) = à regarder. Translucide, plate, sans tranche ni ombre : elle n'a jamais l'air pressable. Exemples : rappel de mission, bulle de commande (avec une coche verte par objet chargé), rappel de destination, célébration, rappel de la pause ;
+  - **panneau** (`.panel`) = le fond doux d'un menu entier, derrière ses touches (le garage).
+- **Deux couleurs, deux sens** (choix confirmé le 15/12/2026) :
+  - **bleu** (`--accent`, liseré et léger soulèvement) = « tu es ici » : la sélection, qui suit ← → ;
+  - **doré** (`.pulse`, halo qui respire lentement en 2,4 s) = « regarde, c'est ça qu'il faut faire » : l'aide, qui n'apparaît qu'après quelques secondes sans action (ou dès le début au niveau 1).
+
+  Les panneaux 3D suivent la même règle : leur aide est le même doré (`signHintGlow`). Une même carte peut être à la fois bleue (sélectionnée) et dorée (aidée).
 - **Informations** : un badge (`.info`) n'est jamais pressable. Il est translucide, sans ombre ni liseré, et relie ses images par la flèche pleine du pack, en petit. Les flèches pleines (Game Icons) marquent les directions à choisir.
 - **Boutons** : une invite de bouton est toujours une **pastille** (`.choice`, créée par `button()`) : le bouton de la manette, sur un disque crème, puis l'image de ce qu'il fait. Une invite seule est une pastille ronde (`.choice.solo`).
 - **Place des boutons** : A, l'action principale, à gauche ; B (retour, carnet, carte) à sa droite. Même taille et même opacité pour les deux ; seule l'action principale pulse doucement après quelques secondes d'inactivité (aide).
-- **Chargement** : la commande est une colonne (6 marchandises au plus) ; la cargaison au-dessus du véhicule est une grille fixe de 3 par ligne sur 2 lignes. Aucune carte ne change de taille pendant le chargement.
+- **Taille constante** : un menu ouvert garde la même largeur et la même hauteur quel que soit l'onglet ou le contenu (zones de choix de taille fixe, contenu centré).
+- **Une chose à la fois** : un écran de choix montre une seule rangée de choix. Exemple : le garage a trois onglets à gauche (↑ ↓) et une rangée à droite (← →). On n'y voit que ce qui est gagné, plus un « ? ». Tout tient en hauteur d'écran (`vh`), sans débordement.
+- **Chargement** : la commande est une colonne de ronds (6 au plus). Une marchandise à charger reste en couleur, adoucie, dans un rond pointillé ; une fois chargée, elle s'affiche en plein dans un rond blanc. La cargaison au-dessus du véhicule est centrée, 3 par ligne sur 2 lignes au plus, dans un espace de taille fixe. Aucune carte ne change de taille pendant le chargement.
 - **Tailles** : uniquement les tailles d'icônes définies (`tiny` 5 vh, `small` 7 vh, normale 10 vh, `button` 11 vh, `big` 16 vh, `huge` 22 vh, `portrait` 26 vh).
 - **Couleurs** : uniquement les variables CSS de `:root`, alignées sur `PALETTE`.
 - **Icônes** : uniquement celles des packs.
   - Les **objets** sont en 3D, rendus par `npm run icons` : marchandises, personnages, commerces, véhicules.
-  - Les **actions** des boutons sont des pictogrammes 2D plats d'un même style (Game Icons), teintés encre (`ink`) : lecture (A : on y va), village (maison), rejouer, garage (clé à molette), pause, manette, et les flèches de direction (carrousel, bifurcations, panneaux 3D).
+  - Les **actions** des boutons **et les onglets** des menus sont des silhouettes 2D plates d'un même style (Game Icons, ou dessinées dans ce style quand le pack n'a pas l'image : palette de peintre, tête d'animal), teintées encre (`ink`) : lecture (A : on y va), village (maison), rejouer, garage (clé à molette), pause, manette, et les flèches de direction (carrousel, bifurcations, panneaux 3D).
   - Les **repères** viennent du UI Pack et d'Input Prompts : étoile, boutons A et B, touches.
   - Seuls les points de niveau, les pastilles de couleur, les lettres et les chiffres sont dessinés en code.
 
@@ -154,10 +166,10 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
 | 14.12.2026 | Mauvaise bifurcation, puis boucle de récupération vers la bifurcation | Ni cul-de-sac ni marche arrière (§11.6). |
 | 14.12.2026 | Livraison toujours complète, grâce à une réserve de stock | Aucune perte définitive (§10.5). |
 | 14.12.2026 | Dépôt placé à côté du départ, pas derrière | Sinon la caméra de suivi se retrouve dans le bâtiment. |
-| 14.12.2026 | Le camion de l'écran de chargement sert de bouton « en route » | Un seul élément à comprendre, et l'écran ne déborde pas. |
+| 14.12.2026 | La camionnette de l'écran de chargement sert de bouton « en route » | Un seul élément à comprendre, et l'écran ne déborde pas. |
 | 14.12.2026 | Choix de direction modifiable jusqu'à l'embranchement (`junctionStopMargin` = 4 m) | Retour du test manette : une erreur de bouton ne doit pas être définitive. |
 | 14.12.2026 | `cruiseBoost` par segment, plus une boucle de récupération courte | Une erreur ramène vite au choix ; c'est la bonne route qui est la plus longue et la plus jouable. |
-| 14.12.2026 | 5 voies virtuelles à la place du rappel au centre (`lanes`, `laneSettleRate`, `steerRate` 1,5 m/s) | Retour du test manette : on ne se sentait pas conduire. Une pression change d'une voie, et le camion y reste. |
+| 14.12.2026 | 5 voies virtuelles à la place du rappel au centre (`lanes`, `laneSettleRate`, `steerRate` 1,5 m/s) | Retour du test manette : on ne se sentait pas conduire. Une pression change d'une voie, et la camionnette y reste. |
 | 14.12.2026 | Train = même `stepDrive`, profil `VEHICLES.train` (1 voie, `maxLateral` 0) | Aucun second moteur de déplacement (DRY) ; le déraillement est impossible par construction. |
 | 14.12.2026 | Fin `destination` avec `passNext` ; un seul dépassement (`maxStationPasses`) | Dépasser la gare n'est jamais un échec (§8.4), et un enfant qui tient A ne tourne pas sans fin. |
 | 14.12.2026 | Wagons placés par la traînée des positions de la locomotive, orientés par leurs deux essieux | La logique ne connaît que la locomotive (SoC) ; c'est fluide d'un segment à l'autre. Mesure depuis la position réelle de la locomotive (bug de saccades corrigé). |
@@ -170,6 +182,8 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
 | 15/12/2026 | `config/levels.ts` : trois niveaux choisis à l'écran ; une mission porte une commande par niveau (`levels`), le réseau ne change pas | Une seule preuve « toujours terminable » par mission ; DRY |
 | 15/12/2026 | Carnet v2 : étoiles, livraisons, couleur, dernier niveau ; couleurs et stickers **déduits** des étoiles | Rien d'indispensable à sauvegarder en plus, rien ne peut se perdre |
 | 15/12/2026 | `STICKERS` en données (image + condition) | Ajouter un sticker = une ligne de données |
+| 15/12/2026 | Entraînement : `TRAINING_STEPS` (données) + `TrainingRunner` pur qui émet des événements (`say`, `switchVehicle`, `placeParcel`, `chooseRoad`, `finished`) joués par `App` ; deux missions libres `TRAINING_MISSIONS` (train, camionnette) ; `DRIVING`/`ROUTE_DECISION` → `MISSION_MAP` | SoC : la progression se teste sans rendu ; réutilise la conduite libre existante |
+| 15/12/2026 | Couches de route espacées de `MARK_LIFT` = 1 cm (marquages au-dessus, bordures de terre et bouts arrondis dessous) | Précision du tampon de profondeur au loin : plus de scintillement aux bifurcations |
 | 15/12/2026 | `MenuSelection` (grille bornée) remplace `MissionSelection` | Carte, niveaux et couleurs partagent la même logique testée |
 | 15/12/2026 | `AnimalReactions` dans `game/`, `AnimalView` dans `rendering/` | SoC : la règle est testable sans rendu |
 | 15/12/2026 | `signFace()` dans `art/icons.ts` : image, ou lettre + petite image | Une seule source pour panneaux, enseignes et interface (A1) |
@@ -187,3 +201,18 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
 | 15/12/2026 | `FallingCargo` (pur) : une chute au plus toutes les 5 s, l'objet attend sur la route, la réserve couvre un objet manqué | Un peu de défi sans frustration ; « toujours terminable » est conservé |
 | 15/12/2026 | Revêtement, ponts, tunnels et obstacles décidés par `RouteGenerator` (données de `SegmentDef`), dessinés par `PieceView`/`landmarks` | SoC ; la même graine redonne la même route |
 | 15/12/2026 | Un seul animal à la fois bouge ou salue | Décor calme (GDD §5) |
+| 15/12/2026 | Surprises de la route : données du générateur (`SceneryItem` « surprise »), jouées une fois par `SurpriseView` à l'approche du véhicule | Déterministes avec la graine, testées (une au plus par morceau, poisson seulement au pont) ; le rendu ne fait que les montrer |
+| 15/12/2026 | Le rendu reçoit `playEffect` par injection (`App` → `WorldView` → `PieceView`) | Les surprises et la livraison ont un son sans que `rendering/` dépende de l'audio |
+| 15/12/2026 | Caméra de départ : orbite placée exactement, sans amortissement, pendant `CAMERA.intro` | La vitesse de rotation est l'orbite lissée elle-même, donc contrôlée (≤ 45°/s) |
+| 15/12/2026 | Commande et étagère tirées par `drawOrder` (pur, graine de la partie) depuis `MissionDef.goods` ; phrase construite par `orderSentence` (article et pluriel dans le catalogue) | Aléatoire demandé, tout reste testable et reproductible ; une mission reste une donnée |
+| 15/12/2026 | `DialogueManager.sayText` pour une phrase construite (voix de synthèse), mêmes règles de calme | Les phrases fixes restent enregistrables, la commande variable ne peut pas l'être |
+| 15/12/2026 | Espacement du décor vérifié contre tout le décor déjà construit, pas seulement le morceau en cours | Plus rien ne se chevauche aux raccords et aux bifurcations |
+| 15/12/2026 | Échelle de six niveaux (`LEVELS`, `VEHICLE_LEVELS`) ; niveaux ouverts **déduits** des réussites (`wins` du carnet, clé `véhicule:niveau`) par `openLevels` | Une nouveauté par marche ; rien à « débloquer » à la main, un carnet abîmé redémarre seulement l'échelle |
+| 15/12/2026 | Lettres : `LETTER_ORDER` fixe, `letterProgress` pur déduit du nombre de lettres suivies (`letters` du carnet) ; `signFace(symbol, letters)` montre la lettre seulement si elle est connue | Jamais au hasard ; une seule source pour panneaux, enseignes et interface |
+| 15/12/2026 | Tournée : `MissionDef.tourWith` ; `RouteGenerator` planifie routes, **choix**, routes, arrivée, puis bifurcations et arrivée ; la première arrivée porte `onward` (la route continue le long de la boutique) ; le runner garde `stops`, `stop` et `served` et livre seulement la part du client | Une mission reste une donnée ; le fuzz couvre la tournée de bout en bout |
+| 15/12/2026 | `RunnerContext` (partenaire, `sellerOf`, `knowsLetter`) injecté dans `MissionRunner` | Le runner reste pur et testable avec des doublures |
+| 15/12/2026 | `voiceChoice.ts` (pur) : note chaque voix (langue, naturelle, douce, locale, robotique) d'après `AUDIO.voiceChoice` ; repli sur les voix locales après un échec réseau | Voix plus naturelle pour l'enfant, sans dépendance ; testé sans navigateur |
+| 15/12/2026 | Spectacles des ouvrages génériques : `LandmarkShow` (kind, temps) dans `MissionRunner`, réglés par `GAMEPLAY.wash` / `GAMEPLAY.crossing` (`anchor`, `approach`, `stopBefore`, `duration`, `cues` = son et phrase à un instant) ; le rendu lit le temps du spectacle | Une seule logique pour le lavage et le passage à niveau ; chaque action a son son et sa phrase, testés sans rendu |
+| 15/12/2026 | Couloir de la voie ferrée : `railwayGround()` (pur) ; ses points s'ajoutent à `roadPoints()` du générateur, et un passage à niveau n'est posé que sur un terrain libre | Voie longue jusqu'à l'horizon sans rien dessus ; vérifié par un test |
+| 15/12/2026 | Ordre du carrousel (`MISSIONS`) distinct de l'ordre des récompenses (`rewardOrder` : par identifiant) | Changer l'ordre du menu ne change jamais une couleur déjà gagnée |
+| 15/12/2026 | Album : `friendMet` émis au klaxon seulement ; `Garage` filtre les commerçants | Le petit défi ; les commerçants ont l'onglet des mascottes |

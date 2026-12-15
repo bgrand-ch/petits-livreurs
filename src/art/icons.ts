@@ -1,6 +1,7 @@
 import type { StickerPicture } from '../game/progression/stickers';
+import type { FriendId } from '../game/progression/friends';
 import { PALETTE } from '../config/palette';
-import type { LevelConfig } from '../config/levels';
+import type { LetterProgress } from '../game/progression/learning';
 import { iconPath, vectorIconPath } from '../config/icons';
 import { KEEPERS, PRODUCT_IDS, SHOP_IDS, shopWithSymbol, type KeeperId, type ProductId, type ShopId, type SymbolId } from '../game/catalog/catalog';
 
@@ -31,6 +32,15 @@ export const MAP_ICON = iconPath('actions/home');
 /** The garage: decorate the vehicle (stickers and colours). */
 export const GARAGE_ICON = iconPath('actions/garage');
 export const PAUSE_ICON = iconPath('actions/pause');
+/** A loaded item of the order is ticked: a green disc with a white check. */
+export const CHECK_ICON = svg(`
+  <circle cx="50" cy="50" r="44" fill="${PALETTE.uiCheck}"/>
+  <path d="M30 52 L44 66 L71 36" stroke="#ffffff" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
+/** The album of friends (garage tab): two little silhouettes. */
+export const FRIENDS_ICON = iconPath('actions/friends');
+/** The optional little tune, on or off (pause screen, button Y). */
+export const MUSIC_ON_ICON = iconPath('actions/music-on');
+export const MUSIC_OFF_ICON = iconPath('actions/music-off');
 /** Directions (carousel, forks, garage rows, road signs): the same flat pictograms. */
 export const ARROW_LEFT_ICON = iconPath('actions/arrow-left');
 export const ARROW_RIGHT_ICON = iconPath('actions/arrow-right');
@@ -47,9 +57,13 @@ export const SIDE_ARROW_ICONS: Readonly<Record<'left' | 'middle' | 'right', stri
 /** Gamepad buttons, from Kenney's Input Prompts pack (Xbox layout: the standard gamepad mapping). */
 export const BUTTON_A_ICON = vectorIconPath('buttons/a');
 export const BUTTON_B_ICON = vectorIconPath('buttons/b');
+export const BUTTON_X_ICON = vectorIconPath('buttons/x');
+export const BUTTON_Y_ICON = vectorIconPath('buttons/y');
 
 /** Gamepad and keyboard arrow keys, from the Input Prompts pack (white: drawn with the `ink` class). */
 export const GAMEPAD_ICON = iconPath('actions/gamepad');
+/** The training's carousel card: a 3D traffic cone, like the keepers' portraits. */
+export const TRAINING_ICON = iconPath('actions/training');
 export const KEY_ICONS = [vectorIconPath('input/key-left'), vectorIconPath('input/key-up'), vectorIconPath('input/key-right')] as const;
 
 /** The vehicle pictures, in each colour of the journal (rendered from the pack models). */
@@ -66,15 +80,41 @@ export const KEEPER_ICONS: Readonly<Record<KeeperId, string>> = Object.fromEntri
   (Object.keys(KEEPERS) as KeeperId[]).map((id) => [id, iconPath(`keepers/${id}`)]),
 ) as Record<KeeperId, string>;
 
+/** Picture of a friend in the album: keepers by their portrait, animals by theirs. */
+export const friendIcon = (id: FriendId): string => (id in KEEPER_ICONS ? KEEPER_ICONS[id as KeeperId] : iconPath(`animals/${id}`));
+
 /** Picture of a sticker (journal, rewards, vehicle roof). */
 export const stickerIcon = (picture: StickerPicture): string => KEEPER_ICONS[picture.keeper];
 
-/** A level card: 1, 2 or 3 big dots (no reading needed). */
+/**
+ * Dice dots for a quantity (level 3: the quantity seen at a glance, before the digits, GDD §3.4).
+ * The usual dice faces, so the pattern is the same each time.
+ */
+export const diceIcon = (count: number): string => {
+  const at: Readonly<Record<number, readonly (readonly [number, number])[]>> = {
+    1: [[50, 50]],
+    2: [[28, 28], [72, 72]],
+    3: [[26, 26], [50, 50], [74, 74]],
+    4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+    5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]],
+    6: [[28, 22], [72, 22], [28, 50], [72, 50], [28, 78], [72, 78]],
+  };
+  const dots = (at[count] ?? []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${PALETTE.uiInk}"/>`).join('');
+  return svg(`<rect x="6" y="6" width="88" height="88" rx="18" fill="#ffffff" stroke="${PALETTE.uiInk}" stroke-width="5"/>${dots}`);
+};
+
+/** A level card: as many big dots as the level (no reading needed). Up to six, on two rows. */
 export const levelDotsIcon = (count: number): string => {
-  const dots = Array.from({ length: count }, (_, i) => {
-    const x = 50 + (i - (count - 1) / 2) * 28;
-    return `<circle cx="${x}" cy="50" r="12" fill="${PALETTE.uiAccent}"/>`;
-  }).join('');
+  const rows = count > 3 ? [Math.ceil(count / 2), Math.floor(count / 2)] : [count];
+  const dots = rows
+    .flatMap((inRow, row) =>
+      Array.from({ length: inRow }, (_, i) => {
+        const x = 50 + (i - (inRow - 1) / 2) * 28;
+        const y = rows.length === 1 ? 50 : 34 + row * 32;
+        return `<circle cx="${x}" cy="${y}" r="12" fill="${PALETTE.uiAccent}"/>`;
+      }),
+    )
+    .join('');
   return svg(dots);
 };
 
@@ -93,19 +133,46 @@ export const colourSwatchIcon = (colour: string | null): string =>
     : svg(`<circle cx="50" cy="50" r="38" fill="none" stroke="#d9d2c3" stroke-width="5" stroke-dasharray="10 8"/>`);
 
 
-/** What a sign shows: a big picture, or at level 3 the shop's letter with its picture beside it. */
+/**
+ * Garage tabs as flat 2D silhouettes in the Game Icons style (solid dark shapes, rounded): the
+ * same family as the friends tab and every action pictogram (user feedback: tabs are menu
+ * buttons, never 3D pictures). The pack has no palette nor animal head, so these two are drawn.
+ */
+export const COLOUR_TAB_ICON = svg(`
+  <path fill="#000" fill-rule="evenodd" d="M50 10 C26 10 8 27 8 48 C8 69 24 86 44 86 C52 86 54 80 51 75 C48 70 51 64 58 64 L68 64 C82 64 92 55 92 42 C92 23 73 10 50 10 Z
+    M30 52 A7 7 0 1 0 30.1 52 Z M34 32 A7 7 0 1 0 34.1 32 Z M53 24 A7 7 0 1 0 53.1 24 Z M71 35 A7 7 0 1 0 71.1 35 Z"/>`);
+export const MASCOT_TAB_ICON = svg(`
+  <path fill="#000" fill-rule="evenodd" d="M24 14 A12 12 0 1 1 23.9 14 Z M76 14 A12 12 0 1 1 75.9 14 Z
+    M50 26 C28 26 14 42 14 60 C14 78 30 90 50 90 C70 90 86 78 86 60 C86 42 72 26 50 26 Z
+    M37 52 A6 6 0 1 0 37.1 52 Z M63 52 A6 6 0 1 0 63.1 52 Z M50 64 C45 64 42 67 42 70 C42 74 46 77 50 77 C54 77 58 74 58 70 C58 67 55 64 50 64 Z"/>`);
+
+/** "No mascot on the roof": an empty circle crossed out (never a vehicle, which meant nothing). */
+export const NO_MASCOT_ICON = svg(`
+  <circle cx="50" cy="50" r="34" fill="none" stroke="${PALETTE.uiInk}" stroke-width="8" opacity="0.7"/>
+  <path d="M27 73 L73 27" stroke="${PALETTE.uiInk}" stroke-width="8" stroke-linecap="round" opacity="0.7"/>`);
+
+/** "More to discover": a soft dashed circle with a question mark. */
+export const MORE_TO_COME_ICON = svg(`
+  <circle cx="50" cy="50" r="38" fill="none" stroke="#d9d2c3" stroke-width="5" stroke-dasharray="10 8"/>
+  <text x="50" y="64" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="40" fill="#cfc6b4">?</text>`);
+
+/** What a sign shows: a big picture, or from level 5 the shop's letter with its picture beside it. */
 export interface SignFace {
   readonly main: string;
   readonly companion: string | null;
+  /** The letter is well known: its picture beside it is small (a helper, no longer the clue). */
+  readonly smallCompanion: boolean;
 }
 
 /**
  * One source for every sign face (road signs, shop fronts, HUD reminder, appendix A1): the letter
  * always comes with its picture, so the child learns the letter by association (GDD §12.3).
  */
-export function signFace(symbol: SymbolId, style: LevelConfig['signStyle']): SignFace {
-  const shop = style === 'letter' ? shopWithSymbol(symbol) : null;
-  return shop ? { main: glyphIcon(shop.letter), companion: PRODUCT_ICONS[symbol] } : { main: PRODUCT_ICONS[symbol], companion: null };
+export function signFace(symbol: SymbolId, letters: LetterProgress | null): SignFace {
+  const shop = letters ? shopWithSymbol(symbol) : null;
+  // Only the letters the child has met so far (an order, never all at once): the others stay pictures.
+  if (!shop || !letters!.known.includes(shop.id)) return { main: PRODUCT_ICONS[symbol], companion: null, smallCompanion: false };
+  return { main: glyphIcon(shop.letter), companion: PRODUCT_ICONS[symbol], smallCompanion: letters!.small.includes(shop.id) };
 }
 
 /**

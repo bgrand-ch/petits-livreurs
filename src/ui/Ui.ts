@@ -10,6 +10,7 @@ import {
   MissionMapScreen,
   OrderScreen,
   PauseScreen,
+  TrainingScreen,
 } from './screens';
 
 /** DOM layer above the 3D canvas. Each screen decides on its own when it is visible. */
@@ -23,6 +24,7 @@ export class Ui {
     new LoadingScreen(),
     new DrivingHud(),
     new CompleteScreen(),
+    new TrainingScreen(),
     new PauseScreen(),
     new GamepadHint(),
   ];

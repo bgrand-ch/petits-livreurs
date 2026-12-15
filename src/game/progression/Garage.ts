@@ -1,21 +1,36 @@
 import type { InputFrame } from '../../input/InputActions';
 import type { DeliveryJournal } from './DeliveryJournal';
 import { MenuSelection, type MenuAction } from './MenuSelection';
+import type { FriendId } from './friends';
 import { isEarned, type Sticker } from './stickers';
+import { KEEPERS, type ShopId } from '../catalog/catalog';
+import { LETTER_ORDER } from './learning';
 
-export type GarageRow = 'sticker' | 'colour';
+/** The garage's tabs: the vehicle's colour, the little mascot on its roof, the album of friends, my letters. */
+export type GarageTab = 'colour' | 'mascot' | 'friends' | 'letters';
+export const GARAGE_TABS: readonly GarageTab[] = ['colour', 'mascot', 'friends', 'letters'];
 
 /**
- * The decoration choices of the journal (GDD §15.3): a sticker for the vehicle roof (or none) and
- * a colour, among what the child has earned. ↑ ↓ pick the row, ← → the choice, which applies at
- * once (no confirmation step). A or B closes the journal. Pure: reads and writes the journal only.
+ * The garage (GDD §15.3, §15.4; user feedback: "une seule chose à la fois"): three tabs, one shown
+ * at a time. ↑ ↓ change the tab, ← → pick in it, and the choice applies at once to the big vehicle
+ * shown above (no confirmation step). In the album, ← → pick a friend, shown big and heard.
+ * Only what the child has earned is offered. A or B closes the garage. Pure: reads and writes the
+ * journal only.
  */
 export class Garage {
-  /** Roof sticker choices: none first, then the earned stickers in journal order. */
+  /** Mascot choices: none first, then the earned stickers in journal order. */
   readonly stickerOptions: readonly (string | null)[];
+  /** Colour choices: only the earned colours. */
+  readonly colourOptions: readonly number[];
+  /** The friends met so far, in album order: each can be looked at closely and heard. */
+  readonly friendOptions: readonly FriendId[];
   readonly stickers: MenuSelection;
   readonly colours: MenuSelection;
-  private activeRow: GarageRow = 'sticker';
+  readonly friends: MenuSelection;
+  /** "My letters": the letters already followed to a shop, in learning order (no counter). */
+  readonly letterOptions: readonly ShopId[];
+  readonly letters: MenuSelection;
+  private activeTab: GarageTab = 'colour';
 
   constructor(
     private readonly journal: DeliveryJournal,
@@ -23,30 +38,52 @@ export class Garage {
   ) {
     this.stickerOptions = [null, ...allStickers.filter((sticker) => isEarned(sticker, journal)).map((sticker) => sticker.id)];
     this.stickers = new MenuSelection(this.stickerOptions.length, this.stickerOptions.length, Math.max(0, this.stickerOptions.indexOf(journal.roofSticker)));
-    const unlocked = journal.unlockedColours;
-    this.colours = new MenuSelection(unlocked.length, unlocked.length, unlocked.indexOf(journal.colour));
+    this.colourOptions = journal.unlockedColours;
+    this.colours = new MenuSelection(this.colourOptions.length, this.colourOptions.length, Math.max(0, this.colourOptions.indexOf(journal.colour)));
+    // The album holds the animals honked on the road; the shopkeepers have their own tab (the mascots).
+    this.friendOptions = journal.friends.filter((id) => !(id in KEEPERS));
+    this.friends = new MenuSelection(Math.max(1, this.friendOptions.length), Math.max(1, this.friendOptions.length), 0);
+    this.letterOptions = LETTER_ORDER.filter((shop) => journal.letterFollowed(shop) > 0);
+    this.letters = new MenuSelection(Math.max(1, this.letterOptions.length), Math.max(1, this.letterOptions.length), 0);
   }
 
-  get row(): GarageRow {
-    return this.activeRow;
+  /** The letter looked at in "my letters", if any (shown big with its picture, and heard). */
+  get letter(): ShopId | null {
+    return this.letterOptions[this.letters.index] ?? null;
   }
 
-  /** Selection of the row in use. */
-  get selection(): MenuSelection {
-    return this.activeRow === 'sticker' ? this.stickers : this.colours;
+  /** The friend looked at in the album, if any (shown big, heard when picked). */
+  get friend(): FriendId | null {
+    return this.friendOptions[this.friends.index] ?? null;
+  }
+
+  get tab(): GarageTab {
+    return this.activeTab;
+  }
+
+  /** Selection of the tab in use (the album: none until a friend has been met). */
+  get selection(): MenuSelection | null {
+    if (this.activeTab === 'friends') return this.friendOptions.length > 0 ? this.friends : null;
+    if (this.activeTab === 'letters') return this.letterOptions.length > 0 ? this.letters : null;
+    return this.activeTab === 'colour' ? this.colours : this.stickers;
   }
 
   update(dt: number, frame: InputFrame): MenuAction {
-    const row: GarageRow | null = frame.pressed.up ? 'sticker' : frame.pressed.down ? 'colour' : null;
-    if (row !== null && row !== this.activeRow) {
-      this.activeRow = row;
-      this.selection.resetIdle();
+    if (frame.pressed.a) return 'confirm';
+    if (frame.pressed.b) return 'back';
+    const step = frame.pressed.up ? -1 : frame.pressed.down ? 1 : 0;
+    const tab = GARAGE_TABS[Math.min(GARAGE_TABS.length - 1, Math.max(0, GARAGE_TABS.indexOf(this.activeTab) + step))]!;
+    if (step !== 0) {
+      // Every tab is one row: up and down only change tabs, and stop at the first and the last.
+      if (tab === this.activeTab) return null;
+      this.activeTab = tab;
+      this.selection?.resetIdle();
       return 'moved';
     }
-    const action = this.selection.update(dt, frame);
+    const action = this.selection?.update(dt, frame) ?? null;
     if (action === 'moved') {
-      if (this.activeRow === 'sticker') this.journal.chooseRoofSticker(this.stickerOptions[this.stickers.index] ?? null);
-      else this.journal.chooseColour(this.journal.unlockedColours[this.colours.index] ?? 0);
+      if (this.activeTab === 'mascot') this.journal.chooseRoofSticker(this.stickerOptions[this.stickers.index] ?? null);
+      else if (this.activeTab === 'colour') this.journal.chooseColour(this.colourOptions[this.colours.index] ?? 0);
     }
     return action;
   }

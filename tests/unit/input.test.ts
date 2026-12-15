@@ -6,9 +6,9 @@ import { emptyButtons, keepPresses, withoutPresses, type InputSource, type PadSt
 import { InputMapper } from '../../src/input/InputMapper';
 import { KeyboardSource } from '../../src/input/KeyboardSource';
 
-function fakePad(id: string, pressedIndexes: number[] = [], axisX = 0): PadLike {
+function fakePad(id: string, pressedIndexes: number[] = [], axisX = 0, axisY = 0): PadLike {
   const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: pressedIndexes.includes(i), value: pressedIndexes.includes(i) ? 1 : 0 }));
-  return { id, connected: true, buttons, axes: [axisX, 0, 0, 0] };
+  return { id, connected: true, buttons, axes: [axisX, axisY, 0, 0] };
 }
 
 class StubSource implements InputSource {
@@ -33,6 +33,13 @@ describe('GamepadManager', () => {
     expect(applyDeadzone(1, 0.25)).toBeCloseTo(1);
     expect(applyDeadzone(-1, 0.25)).toBeCloseTo(-1);
     expect(new GamepadManager(() => [fakePad('pad', [], 0.2)]).read().stickX).toBe(0);
+  });
+
+  it('reads the stick pushed up or down as the up or down arrow (speed, menus), not a slight tilt', () => {
+    expect(new GamepadManager(() => [fakePad('pad', [], 0, -0.9)]).read().buttons.up).toBe(true);
+    expect(new GamepadManager(() => [fakePad('pad', [], 0, 0.9)]).read().buttons.down).toBe(true);
+    const slight = new GamepadManager(() => [fakePad('pad', [], 0, -0.3)]).read();
+    expect(slight.buttons.up || slight.buttons.down).toBe(false);
   });
 
   it('merges two gamepads (two children, one truck)', () => {

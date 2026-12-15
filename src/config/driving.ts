@@ -14,16 +14,35 @@ export const DRIVING = {
    */
   lanes: 5,
 
-  /** Cruise speed with no input: the truck always moves forward a little (§31). */
-  cruiseSpeed: 2.4,
-  /** Top speed (A held). */
-  maxSpeed: 5.5,
-  /** Acceleration: (5.5 − 2.4) / 1.9 ≈ 1.6 s ramp, ≥ 1.5 s (§31). */
-  acceleration: 1.9,
-  /** Voluntary braking (B or D-pad down), gentle. */
-  brakeDeceleration: 3,
-  /** Natural return to cruise speed when A is released. */
-  coastDeceleration: 1.2,
+  /**
+   * The child chooses the speed (user request 15/12/2026), and it is kept when the button is
+   * released: holding A raises it gradually up to `maxSpeed`, holding B lowers it gradually down
+   * to `minSpeed`, a walking pace to look at the countryside. Never zero: the vehicle always moves
+   * (§31). The real speed then follows softly, so the child feels it speed up and slow down.
+   */
+  /** Standard speed, comfortable for every child: the start, and where the speed comes back to. */
+  cruiseSpeed: 3,
+  /** Walking pace: the slowest the child can choose. */
+  minSpeed: 0.8,
+  /** Top speed. */
+  maxSpeed: 6.2,
+  /**
+   * A few seconds after the last press on A or B, the chosen speed glides back to the standard
+   * one (user request): a child who changed speed by accident is never stuck too fast or too slow.
+   */
+  speedReturnDelay: 4,
+  /** How fast it glides back (m/s per s). */
+  speedReturnRate: 0.7,
+  /** How fast holding A (or ↑) raises the chosen speed (m/s per s): lively, standard to top in 1.6 s (≥ 1.5 s, §31). */
+  throttleRate: 2,
+  /** How fast holding B lowers the chosen speed (m/s per s). */
+  slowDownRate: 1.5,
+  /** The real speed follows the chosen one: acceleration (≥ 1.5 s to top speed, §31)… */
+  acceleration: 2.4,
+  /** …and deceleration, both soft. */
+  coastDeceleration: 1.8,
+  /** Factor on the chosen speed for a road piece (a detour goes a little faster). */
+  speedBoost: 1,
   /** Comfortable deceleration used by the assisted stop. */
   assistedStopDeceleration: 1.4,
   /** Below this distance, the assisted stop snaps the truck to its stop point. */
@@ -61,5 +80,5 @@ export type VehicleId = 'truck' | 'train';
  */
 export const VEHICLES: Readonly<Record<VehicleId, DrivingConfig>> = {
   truck: DRIVING,
-  train: { ...DRIVING, lanes: 1, maxLateral: 0, vergeLateral: 0, cruiseSpeed: 2.8, maxSpeed: 5 },
+  train: { ...DRIVING, lanes: 1, maxLateral: 0, vergeLateral: 0, cruiseSpeed: 3, maxSpeed: 5.6 },
 };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DeliveryJournal, type JournalStorage } from '../../src/game/progression/DeliveryJournal';
 import { Garage, roofStickerOf } from '../../src/game/progression/Garage';
 import { keeperStickers } from '../../src/game/progression/stickers';
-import { MISSIONS } from '../../src/game/mission/missions';
+import { MISSIONS, rewardOrder } from '../../src/game/mission/missions';
 import { frame } from './helpers';
 
 class MemoryStorage implements JournalStorage {
@@ -16,7 +16,7 @@ class MemoryStorage implements JournalStorage {
 }
 
 const STICKERS = keeperStickers(MISSIONS);
-const IDS = MISSIONS.map((m) => m.id);
+const IDS = rewardOrder(MISSIONS);
 
 function journalWith(completed: string[], storage = new MemoryStorage()): DeliveryJournal {
   const journal = new DeliveryJournal(storage, IDS);
@@ -24,36 +24,65 @@ function journalWith(completed: string[], storage = new MemoryStorage()): Delive
   return journal;
 }
 
-describe('Garage (roof sticker and colour, GDD §15.3)', () => {
-  it('offers no sticker, then only the earned ones; starts on the sticker row', () => {
+describe('Garage (three tabs: colour, mascot, friends; GDD §15.3)', () => {
+  it('starts on the colour tab and offers only the earned colours', () => {
     const garage = new Garage(journalWith(['mission-001', 'mission-003']), STICKERS);
-    expect(garage.stickerOptions).toEqual([null, 'keeper-mission-001', 'keeper-mission-003']);
-    expect(garage.row).toBe('sticker');
+    expect(garage.tab).toBe('colour');
+    expect(garage.colourOptions).toEqual([0, 1, 3]);
   });
 
-  it('sticks the chosen sticker on the roof at once, and keeps it after a reload', () => {
+  it('picks a colour with right: applied at once and kept in the journal', () => {
     const storage = new MemoryStorage();
     const journal = journalWith(['mission-002'], storage);
     const garage = new Garage(journal, STICKERS);
-    expect(garage.update(0.1, frame({ pressed: ['right'] }))).toBe('moved');
-    expect(journal.roofSticker).toBe('keeper-mission-002');
-    const reloaded = new DeliveryJournal(storage, IDS);
-    expect(roofStickerOf(reloaded, STICKERS)?.id).toBe('keeper-mission-002');
-    // Back to "no sticker".
+    garage.update(0.1, frame({ pressed: ['right'] }));
+    expect(journal.colour).toBe(2);
+    expect(new DeliveryJournal(storage, IDS).colour).toBe(2);
+  });
+
+  it('goes down to the mascot tab: no mascot first, then only the earned ones', () => {
+    const journal = journalWith(['mission-001', 'mission-003']);
+    const garage = new Garage(journal, STICKERS);
+    garage.update(0.1, frame({ pressed: ['down'] }));
+    expect(garage.tab).toBe('mascot');
+    expect(garage.stickerOptions).toEqual([null, 'keeper-mission-001', 'keeper-mission-003']);
+    garage.update(0.1, frame({ pressed: ['right'] }));
+    expect(roofStickerOf(journal, STICKERS)?.id).toBe('keeper-mission-001');
     garage.update(0.1, frame({ pressed: ['left'] }));
     expect(journal.roofSticker).toBeNull();
   });
 
-  it('switches rows with up and down; left and right then change the colour', () => {
+  it('has the album tab, which is only looked at; up goes back', () => {
     const journal = journalWith(['mission-001']);
     const garage = new Garage(journal, STICKERS);
     garage.update(0.1, frame({ pressed: ['down'] }));
-    expect(garage.row).toBe('colour');
+    garage.update(0.1, frame({ pressed: ['down'] }));
+    expect(garage.tab).toBe('friends');
+    expect(garage.selection).toBeNull();
     garage.update(0.1, frame({ pressed: ['right'] }));
-    expect(journal.colour).toBe(1);
-    expect(journal.roofSticker).toBeNull();
+    expect(journal.colour).toBe(0);
     garage.update(0.1, frame({ pressed: ['up'] }));
-    expect(garage.row).toBe('sticker');
+    expect(garage.tab).toBe('mascot');
+  });
+
+  it('ends on "my letters": the letters already followed, in learning order, never past the last tab', () => {
+    const journal = journalWith([]);
+    journal.followLetters(['florist', 'glacier']);
+    const garage = new Garage(journal, STICKERS);
+    for (let i = 0; i < 5; i++) garage.update(0.1, frame({ pressed: ['down'] }));
+    expect(garage.tab).toBe('letters');
+    expect(garage.letterOptions).toEqual(['glacier', 'florist']);
+    expect(garage.letter).toBe('glacier');
+    garage.update(0.1, frame({ pressed: ['right'] }));
+    expect(garage.letter).toBe('florist');
+    expect(new Garage(journalWith([]), STICKERS).letter).toBeNull();
+  });
+
+  it('keeps the shopkeepers out of the album: they have the mascot tab', () => {
+    const journal = journalWith(['mission-001']);
+    journal.meetFriend('lion');
+    journal.meetFriend('cow');
+    expect(new Garage(journal, STICKERS).friendOptions).toEqual(['cow']);
   });
 
   it('closes with A or B', () => {

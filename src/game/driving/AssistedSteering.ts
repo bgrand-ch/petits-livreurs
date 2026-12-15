@@ -1,4 +1,4 @@
-import type { DrivingConfig } from '../../config/driving';
+import { DRIVING, type DrivingConfig } from '../../config/driving';
 
 /**
  * Assisted driving state along a path (GDD §8.2, §18.3). No physics: the truck follows the
@@ -13,6 +13,10 @@ export interface DriveState {
   readonly lane: number;
   /** Forward speed. Never negative: there is no reverse gear (GDD §27.5). */
   readonly speed: number;
+  /** The speed the child has chosen (kept a while when the buttons are released). */
+  readonly chosenSpeed: number;
+  /** Time since the last press on A or B (the chosen speed then glides back to the standard one). */
+  readonly speedIdle: number;
   /** Total distance travelled (drives wheel rotation). */
   readonly distance: number;
   /** Small visual yaw offset from the path direction, positive towards the right. */
@@ -37,7 +41,7 @@ export interface PathExtent {
   readonly closed: boolean;
 }
 
-export const initialDrive = (s = 0): DriveState => ({ s, lateral: 0, lane: 0, speed: 0, distance: 0, yaw: 0, offRoad: 0 });
+export const initialDrive = (s = 0, chosenSpeed: number = DRIVING.cruiseSpeed): DriveState => ({ s, lateral: 0, lane: 0, speed: 0, chosenSpeed, speedIdle: 0, distance: 0, yaw: 0, offRoad: 0 });
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
@@ -80,7 +84,9 @@ export function stepDrive(
   config: DrivingConfig,
   dt: number,
 ): DriveState {
-  const speed = nextSpeed(state, command, config, dt);
+  const speedIdle = command.accelerate || command.brake ? 0 : state.speedIdle + dt;
+  const chosenSpeed = nextChosenSpeed({ ...state, speedIdle }, command, config, dt);
+  const speed = nextSpeed({ ...state, chosenSpeed }, command, config, dt);
   const { lateral, lane, yaw } = nextLateral(state, command, speed, config, dt);
   const offRoad = isOnVerge(lateral, config) ? state.offRoad + dt : 0;
 
@@ -92,7 +98,7 @@ export function stepDrive(
   }
   s = path.closed ? ((s % path.length) + path.length) % path.length : Math.min(s, path.length);
 
-  return { s, lateral, lane, speed, distance: state.distance + speed * dt, yaw, offRoad };
+  return { s, lateral, lane, speed, chosenSpeed, speedIdle, distance: state.distance + speed * dt, yaw, offRoad };
 }
 
 /** A stop point only applies when it is ahead of (or at) the truck. */
@@ -100,11 +106,22 @@ function activeStop(state: DriveState, command: DriveCommand): number | null {
   return command.stopAt != null && command.stopAt >= state.s ? command.stopAt : null;
 }
 
+/**
+ * A held raises the chosen speed, B lowers it, gradually; released, it stays a few seconds, then
+ * glides back to the standard speed.
+ */
+function nextChosenSpeed(state: DriveState, command: DriveCommand, config: DrivingConfig, dt: number): number {
+  let chosen = state.chosenSpeed;
+  if (command.accelerate) chosen += config.throttleRate * dt;
+  if (command.brake) chosen -= config.slowDownRate * dt;
+  if (state.speedIdle > config.speedReturnDelay) chosen = approach(chosen, config.cruiseSpeed, config.speedReturnRate * dt);
+  return clamp(chosen, config.minSpeed, config.maxSpeed);
+}
+
 function nextSpeed(state: DriveState, command: DriveCommand, config: DrivingConfig, dt: number): number {
-  let target = command.brake ? 0 : command.accelerate ? config.maxSpeed : config.cruiseSpeed;
+  let target = Math.min(config.maxSpeed, state.chosenSpeed * config.speedBoost);
   if (isOnVerge(state.lateral, config)) target = Math.min(target, config.vergeMaxSpeed); // Grass is slower.
-  const rate =
-    state.speed < target ? config.acceleration : command.brake ? config.brakeDeceleration : config.coastDeceleration;
+  const rate = state.speed < target ? config.acceleration : config.coastDeceleration;
   let speed = approach(state.speed, target, rate * dt);
 
   const stopAt = activeStop(state, command);

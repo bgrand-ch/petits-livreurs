@@ -21,8 +21,8 @@ Instructions permanentes pour Claude Code. **La référence est [GAME_DESIGN_DOC
 Elles priment sur tout. Rappel court :
 
 - Jamais de punition, de game over, de chronomètre ou de pression temporelle.
-- Une mission peut toujours être terminée. Rien d'indispensable ne se perd. Le camion n'est jamais détruit ni bloqué, et il ne recule jamais.
-- Le décor reste calme ; les animations de fond sont rares et lentes ; la caméra est stable.
+- Une mission peut toujours être terminée. Rien d'indispensable ne se perd. La camionnette n'est jamais détruite ni bloquée, et elle ne recule jamais.
+- Le décor reste calme ; les grandes animations de fond sont rares et lentes (micro-animations continues autorisées, voir le GDD §5.3 et §5.8) ; la caméra est stable.
 - La manette suffit ; tout se comprend sans savoir lire ; tout marche hors ligne et sans musique.
 - Les dialogues ne bloquent jamais ; les récompenses ne créent pas d'addiction.
 - La stabilité sur Raspberry Pi et la simplicité priment sur le spectaculaire.
@@ -33,7 +33,7 @@ Les seuils chiffrés sont au §31 du GDD : icônes ≥ 10 vh, fondus ≥ 400 ms,
 
 ## Langue (obligatoire)
 
-- **Code, identifiants, commentaires, messages de commit et noms de tests : en anglais.**
+- **Code, identifiants, commentaires, messages de commit et noms de tests : en anglais.** Branches et commits suivent [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) : voir le skill [git-commit](.claude/skills/git-commit/SKILL.md).
 - **Texte affiché et voix : en français.** Les phrases vivent dans `src/game/dialogue/lines.ts` et les textes d'interface dans `src/ui/screens.ts`.
 - Les documents du projet (`*.md`) sont en français.
 

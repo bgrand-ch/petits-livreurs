@@ -28,7 +28,8 @@ export function pickWeighted<K extends string>(random: Random, weights: Readonly
     roll -= weight;
     if (roll < 0) return key;
   }
-  return entries.at(-1)![0];
+  // Rounding guard: the last choice that can be drawn at all (never a zero weight).
+  return entries.filter(([, weight]) => weight > 0).at(-1)?.[0] ?? entries.at(-1)![0];
 }
 
 /** Fisher–Yates shuffle into a new array. */

@@ -3,6 +3,7 @@ import { VEHICLE_MODELS, VEHICLE_PAINT_SWATCHES } from '../config/models';
 import type { KeeperId, ProductId } from '../game/catalog/catalog';
 import type { Pose } from '../game/driving/pose';
 import type { ModelSource } from './ModelLibrary';
+import { placeLoosely } from './cargoLayout';
 import { createProductMesh } from './products';
 import { RoofMascot } from './RoofMascot';
 import { findWheels, localBox, wheelRadius } from './vehicleParts';
@@ -33,6 +34,8 @@ export class TruckView implements VehicleView {
   private readonly wheels: Object3D[];
   private readonly radius: number;
   private readonly cargo = new Group();
+  /** Height of the truck bed floor, where the cargo rests between hops. */
+  private bedHeight = 0;
   private readonly halfWidth: number;
   private readonly halfLength: number;
   private cargoKey = '';
@@ -47,7 +50,8 @@ export class TruckView implements VehicleView {
     this.wheels = findWheels(this.body);
     this.radius = wheelRadius(this.wheels[0], 0.3);
     this.mascot = new RoofMascot(models, 0, height, this.halfLength * CAB_CENTRE);
-    this.cargo.position.y = height * BED_HEIGHT;
+    this.bedHeight = height * BED_HEIGHT;
+    this.cargo.position.y = this.bedHeight;
     this.body.add(this.cargo, this.mascot.root);
   }
 
@@ -63,11 +67,18 @@ export class TruckView implements VehicleView {
   setMotion(motion: VehicleMotion): void {
     this.body.position.y = motion.bounce;
     this.body.rotation.z = motion.roll;
+    this.body.rotation.x = motion.pitch;
+    this.body.scale.set(1 - motion.squash / 2, 1 + motion.squash, 1 - motion.squash / 2);
     this.cargo.rotation.z = motion.cargoTilt;
+    this.cargo.position.y = this.bedHeight + motion.cargoHop;
   }
 
   setRoofMascot(keeper: KeeperId | null): void {
     this.mascot.set(keeper);
+  }
+
+  cheer(): void {
+    this.mascot.cheer();
   }
 
   animate(dt: number): void {
@@ -91,7 +102,7 @@ export class TruckView implements VehicleView {
     products.slice(0, CARGO_SLOTS.length).forEach((productId, i) => {
       const item = createProductMesh(productId, this.models);
       const [x, z] = CARGO_SLOTS[i]!;
-      item.position.set(x * this.halfWidth, 0, z * this.halfLength);
+      placeLoosely(item, i, productId, x, z, this.halfWidth, this.halfLength);
       this.cargo.add(item);
     });
   }

@@ -37,7 +37,7 @@ function setup() {
 describe('DialogueManager', () => {
   it('never plays two lines at the same time', () => {
     const { player, dialogue, advance } = setup();
-    dialogue.say('bearOrder1');
+    dialogue.say('lionHello');
     dialogue.say('letsGo');
     dialogue.say('rightWay', true);
     dialogue.say('count1', true);
@@ -47,16 +47,16 @@ describe('DialogueManager', () => {
 
   it('keeps a calm gap between non-priority lines and only the latest pending line', () => {
     const { player, dialogue, advance } = setup();
-    dialogue.say('bearOrder1');
+    dialogue.say('lionHello');
     dialogue.say('notInOrder');
     dialogue.say('allLoaded');
     player.finish();
     advance(0.1);
-    expect(player.played).toEqual(['bearOrder1']);
+    expect(player.played).toEqual(['lionHello']);
     advance(1);
-    expect(player.played).toEqual(['bearOrder1']);
+    expect(player.played).toEqual(['lionHello']);
     advance(2.5);
-    expect(player.played).toEqual(['bearOrder1', 'allLoaded']);
+    expect(player.played).toEqual(['lionHello', 'allLoaded']);
   });
 
   it('lets a priority line interrupt the current one', () => {
@@ -76,11 +76,11 @@ describe('DialogueManager', () => {
 
   it('stays silent when disabled and stops on pause', () => {
     const { player, dialogue } = setup();
-    dialogue.say('bearOrder1');
+    dialogue.say('lionHello');
     dialogue.stop();
     expect(player.speaking).toBe(false);
     dialogue.setEnabled(false);
     dialogue.say('letsGo', true);
-    expect(player.played).toEqual(['bearOrder1']);
+    expect(player.played).toEqual(['lionHello']);
   });
 });

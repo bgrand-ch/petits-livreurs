@@ -16,6 +16,12 @@ Tous les modèles de ce dossier viennent de **Kenney** (www.kenney.nl), sous lic
 | `forest/` | Mini Forest 1.0 |
 | `platformer/` | Platformer Kit 4.1 |
 | `hexagon/` | Hexagon Kit 2.0 (petit moulin à vent) |
+| `fantasy/` | Fantasy Town Kit 2.0 (étals, charrette, lanterne, fontaine, arbres) |
+| `watercraft/` | Watercraft Pack (petite barque) |
+| `holiday/` | Holiday Kit (ambiance d'hiver : sapins enneigés, bonhommes de neige, cadeaux, banc) |
+| `toycar/` | Toy Car Kit (petites voitures jouets) |
+| `survival/` | Survival Kit (arbres d'automne, seau, caisse, poteau indicateur) |
+| `cityroads/` | City Kit Roads 2.2 (cône de chantier : image de l'entraînement) |
 
 Seuls les modèles utilisés par le jeu sont copiés. La liste fait foi dans `src/config/models.ts`.
 

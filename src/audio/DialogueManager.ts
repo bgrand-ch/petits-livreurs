@@ -1,9 +1,16 @@
 import { AUDIO } from '../config/audio';
 import { LINES, type LineId } from '../game/dialogue/lines';
 
+/** Something to say: a written line (`id`, may be recorded) or a sentence put together (`id` null). */
+interface Spoken {
+  readonly id: LineId | null;
+  readonly text: string;
+}
+
 /** Plays one voice line. Implementations: recorded files, or speech synthesis. */
 export interface VoicePlayer {
-  play(id: LineId, text: string, volume: number): void;
+  /** `id` is null for a sentence put together during play (spoken by the voice synthesis). */
+  play(id: LineId | null, text: string, volume: number): void;
   stop(): void;
   readonly speaking: boolean;
 }
@@ -16,7 +23,7 @@ export interface VoicePlayer {
  * - nothing is ever repeated automatically, and the game never waits for a line to finish.
  */
 export class DialogueManager {
-  private pending: LineId | null = null;
+  private pending: Spoken | null = null;
   private lastEnded = -Infinity;
   private wasSpeaking = false;
   private enabled = true;
@@ -29,14 +36,23 @@ export class DialogueManager {
   ) {}
 
   say(line: LineId, priority = false): void {
+    this.schedule({ id: line, text: LINES[line] }, priority);
+  }
+
+  /** A sentence put together during play (the drawn order), same calm rules as the lines. */
+  sayText(text: string, priority = false): void {
+    this.schedule({ id: null, text }, priority);
+  }
+
+  private schedule(spoken: Spoken, priority: boolean): void {
     if (!this.enabled) return;
     if (priority) {
       this.pending = null;
       this.player.stop();
-      this.start(line);
+      this.start(spoken);
       return;
     }
-    this.pending = line;
+    this.pending = spoken;
     this.flush();
   }
 
@@ -68,13 +84,13 @@ export class DialogueManager {
   private flush(): void {
     if (this.pending === null || this.player.speaking) return;
     if (this.now() - this.lastEnded < this.minGap) return;
-    const line = this.pending;
+    const spoken = this.pending;
     this.pending = null;
-    this.start(line);
+    this.start(spoken);
   }
 
-  private start(line: LineId): void {
-    this.player.play(line, LINES[line], this.volume);
+  private start(spoken: Spoken): void {
+    this.player.play(spoken.id, spoken.text, this.volume);
     this.wasSpeaking = true;
   }
 }

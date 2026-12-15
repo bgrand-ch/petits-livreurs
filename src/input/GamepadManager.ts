@@ -58,6 +58,11 @@ export class GamepadManager implements InputSource {
         }
       }
 
+      // The stick pushed clearly up or down acts as ↑ or ↓ (screen y grows downwards).
+      const vertical = pad.axes[this.mapping.verticalAxis] ?? 0;
+      if (vertical < -INPUT.stickAsDpadThreshold) buttons.up = padHasInput = true;
+      if (vertical > INPUT.stickAsDpadThreshold) buttons.down = padHasInput = true;
+
       const axis = applyDeadzone(pad.axes[this.mapping.steerAxis] ?? 0, INPUT.stickDeadzone);
       if (axis !== 0) padHasInput = true;
       if (Math.abs(axis) > Math.abs(stickX)) stickX = axis;

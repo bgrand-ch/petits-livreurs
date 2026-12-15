@@ -12,7 +12,8 @@ const FACE_CAMERA = Math.PI;
 /**
  * The character of the sticker chosen in the journal, as a little plush riding on the vehicle
  * roof (decorative reward, GDD §15.3; user choice 15/12/2026, more fun than a flat sticker).
- * It only breathes slowly: a micro-animation that never catches the eye.
+ * It breathes slowly, and hops for joy at the delivery or with a start on a bump (user request:
+ * a companion that reacts).
  */
 export class RoofMascot {
   readonly root = new Group();
@@ -41,6 +42,11 @@ export class RoofMascot {
     this.creature.root.scale.setScalar(MASCOT_HEIGHT / spec.size);
     this.creature.root.rotation.y = FACE_CAMERA;
     this.root.add(this.creature.root);
+  }
+
+  /** A little happy hop (delivery done, or a bump on the road): it lives the ride with the child. */
+  cheer(): void {
+    this.creature?.wave();
   }
 
   update(dt: number): void {

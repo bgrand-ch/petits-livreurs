@@ -8,6 +8,8 @@ export interface GamepadMapping {
   readonly buttons: Readonly<Record<Button, readonly number[]>>;
   /** Index of the left stick horizontal axis. */
   readonly steerAxis: number;
+  /** Index of the left stick vertical axis: pushed up or down, it acts as ↑ or ↓ (speed, menus). */
+  readonly verticalAxis: number;
 }
 
 export const STANDARD_GAMEPAD_MAPPING: GamepadMapping = {
@@ -23,6 +25,7 @@ export const STANDARD_GAMEPAD_MAPPING: GamepadMapping = {
     right: [15],
   },
   steerAxis: 0,
+  verticalAxis: 1,
 };
 
 /** Fallback keyboard, for development and tests only (GDD §9.1). */

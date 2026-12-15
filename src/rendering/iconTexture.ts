@@ -12,9 +12,11 @@ export function signFaceLayers(face: SignFace, rect: IconLayer['rect']): IconLay
   const [x, y, w, h] = rect;
   if (!face.companion) return [{ svg: face.main, rect }];
   // The letter and its picture side by side, never overlapping: both stay readable (user feedback).
+  // The picture is as big as the letter while it is new, small once the letter is well known.
+  const picture = face.smallCompanion ? 0.3 : 0.46;
   return [
     { svg: face.main, rect: [x - w * 0.06, y + h * 0.18, w * 0.64, h * 0.64] },
-    { svg: face.companion, rect: [x + w * 0.62, y + h * 0.3, w * 0.42, h * 0.42] },
+    { svg: face.companion, rect: [x + w * 0.6, y + h * (0.5 - picture / 2), w * picture, h * picture] },
   ];
 }
 
