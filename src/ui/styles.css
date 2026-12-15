@@ -270,10 +270,14 @@ body,
   padding: 3vh;
   min-width: 30vh;
 }
+/* Cargo above the vehicle: a fixed grid of 3 per row, 2 rows at most (6 goods), sized from the
+   start so the card never grows while loading (user feedback). */
 .cargo {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 7vh);
+  grid-template-rows: repeat(2, 7vh);
   gap: 1vh;
-  min-height: 7vh;
+  justify-content: center;
 }
 .truck-column {
   position: relative;

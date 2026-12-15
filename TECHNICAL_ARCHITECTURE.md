@@ -131,6 +131,7 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
 - **Informations** : un badge (`.info`) n'est jamais pressable. Il est translucide, sans ombre ni liseré, et relie ses images par la flèche pleine du pack, en petit. Les flèches pleines (Game Icons) marquent les directions à choisir.
 - **Boutons** : une invite de bouton est toujours une **pastille** (`.choice`, créée par `button()`) : le bouton de la manette, sur un disque crème, puis l'image de ce qu'il fait. Une invite seule est une pastille ronde (`.choice.solo`).
 - **Place des boutons** : A, l'action principale, à gauche ; B (retour, carnet, carte) à sa droite. Même taille et même opacité pour les deux ; seule l'action principale pulse doucement après quelques secondes d'inactivité (aide).
+- **Chargement** : la commande est une colonne (6 marchandises au plus) ; la cargaison au-dessus du véhicule est une grille fixe de 3 par ligne sur 2 lignes. Aucune carte ne change de taille pendant le chargement.
 - **Tailles** : uniquement les tailles d'icônes définies (`tiny` 5 vh, `small` 7 vh, normale 10 vh, `button` 11 vh, `big` 16 vh, `huge` 22 vh, `portrait` 26 vh).
 - **Couleurs** : uniquement les variables CSS de `:root`, alignées sur `PALETTE`.
 - **Icônes** : uniquement celles des packs.
