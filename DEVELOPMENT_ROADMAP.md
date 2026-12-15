@@ -1,0 +1,119 @@
+# Feuille de route — Les Petits Livreurs
+
+Phases du GDD §25. Une case n'est cochée que si la définition de « terminé » (§28) est remplie.
+
+**État au 14.12.2026 :** phases 0 à 6 terminées. La **Mission 001 « Les glaces de Monsieur Ours »** (§16) est jouable de bout en bout à la manette. Elle a été essayée avec une vraie manette, puis ajustée d'après cet essai. Le porteur du projet teste chaque étape ; les enfants ne joueront qu'à la version finale de production. L'essai sur Raspberry Pi reste à faire.
+
+## Phase 0 — Fondations ✅
+
+- [x] Projet Vite et TypeScript strict, Three.js
+- [x] Renderer WebGL 2 avec profils de qualité (`?quality=`)
+- [x] Boucle à pas fixe
+- [x] Écran d'erreur doux ; message si WebGL 2 est absent
+- [x] Manettes : détection, branchement à chaud, fusion, zone morte
+- [x] Clavier de secours
+
+## Phase 1 — Monde miniature ✅
+
+- [x] Terrain, route surélevée avec bordures, maisons-jouets, arbres instanciés
+- [x] Lumière douce et fixe (A11), ombres selon la qualité
+- [x] Caméra de suivi amortie, rotation plafonnée à 45°/s ; vue d'ensemble pour la carte
+
+## Phase 2 — Camion et conduite ✅
+
+- [x] Camion provisoire en primitives arrondies, roues animées
+- [x] Avance lente par défaut, accélération (A), freinage (B), jamais de marche arrière
+- [x] Direction assistée par 5 voies virtuelles : une pression change de voie, le camion y reste, sans rappel au centre (retour du test manette). Sortie de route impossible (vérifié par fuzz).
+- [x] Arrêt assisté (bifurcation, arrivée)
+
+## Phase 3 — Commandes et marchandises ✅
+
+- [x] Catalogue (glace, gâteau, fleur, pomme), inventaire
+- [x] Écran de commande (Monsieur Ours et deux glaces)
+- [x] Écran de chargement : mauvais produit refusé en douceur, produit en trop refusé
+- [x] Marchandise visible sur le camion (A2)
+
+## Phase 4 — Navigation ✅
+
+- [x] Réseau routier en données : bifurcation et boucle de récupération
+- [x] Panneau à deux images, même symbole que la commande et l'enseigne (A1)
+- [x] Arrêt et attente sans limite au choix ; cartes de direction à l'écran
+- [x] Choix modifiable jusqu'à l'embranchement (retour du test manette)
+- [x] Mauvaise route : boucle courte et un peu plus rapide (environ 19 s pour retrouver le choix). La bonne route est plus longue et sinueuse (environ 27 s) : on joue un peu avant d'arriver.
+- [x] Aides progressives : flèche qui pulse après 8 s (A5), rappel vocal après un détour, panneau qui pulse après deux détours
+
+## Phase 5 — Livraison ✅
+
+- [x] Arrêt automatique devant le glacier ; Monsieur Ours regarde et salue
+- [x] Déchargement un par un avec comptage vocal (A3)
+- [x] Étoile dans le journal (`localStorage` versionné), écran de fin : A rejoue, B revient à la carte
+- [x] Carte des missions avec les étoiles gagnées
+
+## Phase 6 — Train ✅
+
+- [x] Train-jouet (locomotive et 2 wagons ouverts, pommes visibles) ; rails avec ballast et traverses
+- [x] Déplacement automatique sur les rails (même conduite assistée, profil `VEHICLES.train` : 1 voie de largeur nulle) ; A accélère, B freine, X siffle
+- [x] Arrêt assisté en gare ; dépassement possible une seule fois (A tenu), suivi d'un petit tour, sans échec
+- [x] **Mission 002 « Les pommes de Madame Tortue »** : 3 pommes, quai, Madame Tortue, livraison avec comptage jusqu'à 3
+- [x] Carte du village : une carte par mission, sélection ← →
+- [x] Wagons fluides (retour du test manette : ils étaient saccadés), avec un test de non-régression
+- [x] Mouvement fluide dans les virages : rendu interpolé, courbes centripètes, virages et raccords vérifiés par des tests de données
+
+## Phase 7 — Contenu et pédagogie ✅
+
+- [x] Les six commerces (§7.3), leurs personnages et 21 marchandises (icônes et modèles 3D)
+- [x] Six missions en données (deux trains, quatre camions) ; depuis la phase 7b, le tracé est généré (voir ci-dessous)
+- [x] Trois niveaux choisis à l'écran avant chaque mission (`config/levels.ts`) : aide dès le début (1), commande en chiffres et panneaux en lettres (3)
+- [x] Carnet : stickers des personnages, marchandises livrées, couleurs du véhicule (récompenses décoratives, carnet v2 avec migration)
+- [x] A4 Klaxon qui fait réagir les animaux (canard, chat, chien)
+- [x] ~~A6 Profils animaux~~ : remplacé par le choix du niveau à l'écran (décision du 15/12/2026)
+
+## Phase 7b — Monde « petite planète » ✅
+
+Retour de test du 15/12/2026 : la carte et le monde montraient trop d'informations à la fois, et voir la boucle de retour après une erreur troublait l'enfant.
+
+- [x] Monde rond dessiné courbé (`rendering/curvedWorld.ts`, `WORLD.curvature`) : l'horizon cache ce qui est loin, on ne voit jamais le bout
+- [x] Route générée morceau par morceau pendant la conduite (`game/route/RouteGenerator.ts`) : quelques morceaux devant, rien derrière ; les morceaux montent doucement du sol et y redescendent
+- [x] Une erreur mène à un court détour (avec un animal), puis à une **nouvelle** bifurcation avec le même panneau : aucune boucle visible ; après 3 erreurs de suite au même endroit, le détour mène plus loin (toujours terminable)
+- [x] Recettes de parcours par véhicule et par niveau (`ROUTES` dans `config/levels.ts`) : le train, pour le plus petit, n'a pas de bifurcation aux niveaux 1 et 2 ; le camion, pour le plus grand, en a 1 à 2, avec **trois chemins** au niveau 3 (↑ = tout droit)
+- [x] Chaque partie rejouée donne une nouvelle route (graine déterministe : mission, niveau, numéro de partie)
+- [x] Panneau de bifurcation à 2 ou 3 tableaux au bord de la route, cartes de direction assorties à l'écran
+- [x] Menu en carrousel : un seul personnage à la fois avec son commerce et son véhicule, ← → pour changer, le carnet en dernier, plus d'étoiles sur le menu
+- [x] Carnet : un sticker gagné se colle sur le toit du camion ou de la locomotive (↑ ↓ : rangée sticker ou couleur, ← → : choix)
+
+## Phase 7c — Packs CC0, routes variées et vie du monde ✅
+
+Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (le jeu s'adapte aux packs, pas l'inverse).
+
+- [x] Modèles 3D Kenney CC0 (`assets/models/`, liste dans `config/models.ts`, chargés une fois par `rendering/ModelLibrary.ts`) : camion, train, personnages, animaux, marchandises, arbres, décor, maisons, commerces
+- [x] Personnages et marchandises adaptés aux packs : Monsieur Ours (ours polaire), Madame Girafe au marché, Madame Abeille fleuriste ; jouets = petits véhicules ; la fleuriste fait travailler les couleurs des fleurs
+- [x] Icônes rendues depuis les modèles (`npm run icons`, captures PNG dans `assets/icons/`) ; boutons de manette du pack Input Prompts
+- [x] Routes variées : goudron, terre, herbe ; ponts au-dessus d'un ruisseau, tunnels sous une colline
+- [x] Bas-côté : le camion peut rouler à côté de la route, plus lentement, et y revient tout seul après 3 s
+- [x] Trous, bosses et flaques (camion seulement) ; une marchandise peut tomber (bosse rapide ou bas-côté), elle reste sur la route et se ramasse en passant dessus ; si elle est manquée, la réserve couvre la livraison (toujours terminable)
+- [x] Vie calme : animaux et personnages qui respirent, regardent le véhicule et bougent un peu, un seul à la fois
+- [x] Ciel en dégradé avec nuages lents ; ronronnement du moteur, chants d'oiseaux rares, sons d'interface du UI Pack
+- [x] Retours de test : un tunnel ne se place que sur une portion presque droite (sa colline ne ressort plus du sol dans les virages) ; le train n'a plus qu'un wagon, à plancher en bois, et la marchandise est posée sur le plancher
+- [x] Menu : le carrousel ne montre que les missions ; A choisit la mission, B ouvre le carnet (stickers et couleurs) ; tous les boutons suivent le même modèle (voir l'architecture, « Système de design de l'interface »)
+- [x] Interface pour un enfant de 6 ans : A (action) à gauche et B à droite, même taille ; lettre et image côte à côte ; manette / clavier en images ; icônes des packs (UI Pack, Input Prompts, modèles rendus) ; badge d'information distinct des boutons
+- [x] Chargement : la marchandise vole jusqu'au véhicule, confettis, départ automatique
+- [x] Micro-animations : arbres et plantes au vent, fumée des cheminées, ailes du moulin ; les animaux n'agitent plus les pattes et regardent lentement autour d'eux ; mascotte du sticker sur le toit
+- [x] Plus d'assets : moulin (Hexagon), citrouilles, melons, tonneaux, haies, arbres Suburban ; panneaux en relief ; mare et bouts de route qui suivent la courbure ; wagon à plancher en bois sans bogie qui traverse
+
+## Phase 8 — Audio, confort et optimisation ⏳
+
+- [ ] Voix françaises enregistrées, **optionnelles, à la toute fin du projet**. D'ici là, la synthèse vocale convient. Voir `assets/audio/voices/README.md`.
+- [ ] Musique douce optionnelle, réglages de volume
+- [ ] A7 Coin parent caché (Start 3 s)
+- [ ] A8 Rituel de fin douce (option)
+- [ ] A10 Vibration légère (option)
+- [ ] Détection automatique de la qualité ; mesures sur Raspberry Pi 4/5
+- [ ] Tests hors ligne prolongés
+- [ ] Version finale de production : premiers essais par les enfants (§24.5)
+
+## Améliorations connues (petites)
+
+- Aux bifurcations, les extrémités des bordures laissent de petits raccords visibles.
+- Le passage d'un revêtement à l'autre (goudron, terre, herbe) est net, sans transition douce.
+- Le test e2e du clavier (secours de développement, basse priorité) échoue parfois sur le rendu logiciel lent des tests.
+- La courbure du monde (`WORLD.curvature`) et la place du panneau de bifurcation sont à confirmer à la manette.

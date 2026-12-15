@@ -1,0 +1,672 @@
+/*
+ * Les Petits Livreurs — UI styles.
+ * Calm, pastel, readable from 3 m on a TV (GDD §21, §31): icons sized in viewport height,
+ * soft fades (≥ 400 ms), hint pulses with a period ≥ 2 s, no flashing, no fast motion.
+ */
+:root {
+  --bg: #fdfaf3;
+  --ink: #4a4a5a;
+  --accent: #7fb3d9;
+  --success: #8fcf9a;
+  --sky: #cfe8f3; /* PALETTE.sky */
+  --paper: #ffffff; /* stickers and speech bubble */
+  --line: #e6dccb; /* soft borders and empty slots */
+  /* Celebration colours: the vehicle pastels of PALETTE.vehicleColours */
+  --star: #f7d26a;
+  --pink: #f6a9c0;
+  --coral: #f28c6f;
+  --shadow: 0 1.2vh 3vh rgba(74, 74, 90, 0.18);
+  --radius: 4vh;
+  --fade: 450ms;
+  font-family: system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--sky);
+  user-select: none;
+  cursor: default;
+}
+
+.game-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---- Screens ------------------------------------------------------------------------------ */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4vh;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--fade) ease,
+    visibility 0s linear var(--fade);
+}
+
+.screen.visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--fade) ease;
+}
+
+.card {
+  background: var(--bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 3vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  border: 0.8vh solid transparent;
+  transition:
+    transform 400ms ease,
+    border-color 400ms ease;
+}
+
+.card.selected {
+  border-color: var(--accent);
+  transform: translateY(-1vh) scale(1.04);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+}
+
+.icon {
+  display: block;
+  height: 10vh;
+  width: 10vh;
+}
+.icon.tiny {
+  height: 5vh;
+  width: 5vh;
+}
+.icon.small {
+  height: 7vh;
+  width: 7vh;
+}
+.icon.big {
+  height: 16vh;
+  width: 16vh;
+}
+.icon.huge {
+  height: 22vh;
+  width: 22vh;
+}
+.icon.portrait {
+  height: 26vh;
+  width: 26vh;
+}
+/* The pack's button letter is cut out: a white disc behind it keeps it readable everywhere. */
+.icon.button {
+  height: 11vh;
+  width: 11vh;
+  background: var(--bg);
+  border-radius: 50%;
+}
+.icon.star {
+  height: 7vh;
+  width: 7vh;
+}
+
+.title {
+  margin: 0;
+  font-size: 7vh;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  background: var(--bg);
+  padding: 1.5vh 5vh;
+  border-radius: 99vh;
+  box-shadow: var(--shadow);
+}
+
+.choices {
+  display: flex;
+  gap: 6vh;
+  align-items: center;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 1.5vh;
+  background: var(--bg);
+  border-radius: 99vh;
+  padding: 1.5vh 3vh 1.5vh 1.5vh;
+  box-shadow: var(--shadow);
+}
+/* A prompt without a picture: a round pill. */
+.choice.solo {
+  padding: 1.5vh;
+}
+
+/* ---- Mission map --------------------------------------------------------------------------- */
+
+.mission-map {
+  background: linear-gradient(to bottom, rgba(253, 250, 243, 0.15), rgba(253, 250, 243, 0.35));
+}
+.carousel {
+  display: flex;
+  align-items: center;
+  gap: 5vh;
+}
+.carousel-card {
+  flex-direction: column;
+  gap: 2vh;
+  padding: 3vh 6vh;
+  min-width: 40vh;
+}
+.carousel-arrow {
+  /* A round cream backing like every other UI element: the arrow never floats over the scene. */
+  display: flex;
+  padding: 2vh;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  opacity: 1;
+  transition: opacity 400ms ease;
+}
+.carousel-arrow.hidden {
+  opacity: 0;
+}
+.carousel-dots {
+  display: flex;
+  gap: 1.5vh;
+}
+.carousel-dots .dot {
+  width: 1.6vh;
+  height: 1.6vh;
+  border-radius: 50%;
+  background: rgba(74, 74, 90, 0.25);
+  transition: background 400ms ease;
+}
+.carousel-dots .dot.current {
+  background: var(--accent);
+}
+
+/* ---- Order ---------------------------------------------------------------------------------- */
+
+.order {
+  background: rgba(253, 250, 243, 0.35);
+}
+.order-card {
+  gap: 4vh;
+  padding: 4vh 6vh;
+}
+.bubble {
+  position: relative;
+  display: flex;
+  gap: 2vh;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 3vh;
+  border: 0.6vh solid var(--line);
+}
+
+/* ---- Loading area -------------------------------------------------------------------------- */
+
+.loading {
+  flex-direction: row;
+  gap: 4vh;
+  padding: 6vh;
+  background: rgba(253, 250, 243, 0.45);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+}
+.order-column {
+  padding: 3vh;
+}
+.slot {
+  opacity: 0.25;
+  filter: grayscale(1);
+  transition:
+    opacity 500ms ease,
+    filter 500ms ease;
+}
+.slot.filled {
+  opacity: 1;
+  filter: none;
+}
+.shelf {
+  display: flex;
+  gap: 3vh;
+  align-items: center;
+}
+.truck-column {
+  padding: 3vh;
+  min-width: 30vh;
+}
+.cargo {
+  display: flex;
+  gap: 1vh;
+  min-height: 7vh;
+}
+.truck-column {
+  position: relative;
+}
+/* The loaded product flies from its shelf card into the vehicle (≥ 400 ms, eased, no flash). */
+.flyer {
+  position: fixed;
+  height: 16vh;
+  width: 16vh;
+  margin: -8vh 0 0 -8vh;
+  pointer-events: none;
+  animation: fly 750ms ease-in-out forwards;
+}
+@keyframes fly {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  45% {
+    transform: translate(calc(var(--dx) * 0.45), calc(var(--dy) * 0.45 - 8vh)) scale(0.8);
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.44);
+  }
+}
+.cargo .icon.arriving {
+  opacity: 0;
+}
+/* Fully loaded: the vehicle gives a little happy hop, a few soft confetti fall around it. */
+.truck-column.ready .vehicle {
+  animation: hop 700ms ease-out;
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.confetti span {
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  width: 1.6vh;
+  height: 2.4vh;
+  border-radius: 0.5vh;
+  background: var(--colour);
+  opacity: 0;
+  animation: confetti 1.8s ease-out var(--delay) forwards;
+}
+@keyframes confetti {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--x) * 0.4), -8vh) rotate(60deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), 14vh) rotate(220deg);
+  }
+}
+
+/* ---- Driving HUD --------------------------------------------------------------------------- */
+
+.driving-hud {
+  justify-content: flex-end;
+  padding-bottom: 6vh;
+}
+/*
+ * Information badge (design system): what the child should know, never something to press.
+ * Translucent cream, no shadow, no border; pictures of one height on one line.
+ */
+.info {
+  display: flex;
+  align-items: center;
+  gap: 0.5vh;
+  padding: 1vh 2vh;
+  background: rgba(253, 250, 243, 0.72);
+  border-radius: var(--radius);
+}
+.info .icon.link {
+  height: 6vh;
+  width: 6vh;
+}
+.destination {
+  position: absolute;
+  top: 3vh;
+  left: 3vh;
+}
+.directions {
+  display: flex;
+  gap: 6vh;
+}
+.direction.middle {
+  flex-direction: column;
+}
+.direction {
+  padding: 2vh 3vh;
+}
+
+/* ---- Completion ---------------------------------------------------------------------------- */
+
+.complete {
+  background: rgba(253, 250, 243, 0.3);
+}
+.celebrate {
+  gap: 5vh;
+  padding: 4vh 8vh;
+}
+.star-pop {
+  animation: star-pop 900ms ease-out both;
+}
+.appear {
+  animation: appear 600ms ease-out both;
+}
+
+/* ---- Pause, gamepad hint, error ------------------------------------------------------------- */
+
+.pause {
+  background: rgba(74, 74, 90, 0.35);
+}
+.gamepad-hint {
+  inset: auto 3vh 3vh auto;
+  flex-direction: row;
+  gap: 1.5vh;
+  padding: 1vh 2.5vh;
+  background: var(--bg);
+  border-radius: 99vh;
+  box-shadow: var(--shadow);
+}
+.gamepad-hint .icon {
+  height: 6vh;
+  width: 6vh;
+}
+.gamepad-hint .icon.small {
+  height: 4.5vh;
+  width: 4.5vh;
+}
+/* "Gamepad / keyboard" in pictures, on a pill (corner hint and pause screen). */
+.input-choice {
+  display: flex;
+  align-items: center;
+  gap: 1.5vh;
+  padding: 1.5vh 3vh;
+  background: var(--bg);
+  border-radius: 99vh;
+  box-shadow: var(--shadow);
+}
+.separator {
+  font-size: 5vh;
+  font-weight: 300;
+  color: var(--ink);
+  opacity: 0.5;
+}
+.keys {
+  display: flex;
+  gap: 0.3vh;
+}
+/* Pack pictograms drawn solid dark (white ones darkened): never see-through, always readable. */
+.icon.ink {
+  filter: brightness(0);
+}
+.error {
+  background: var(--bg);
+  font-size: 4vh;
+  font-weight: 700;
+}
+
+/* ---- Gentle feedback animations (no flashing) ----------------------------------------------- */
+
+.pulse {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.hop {
+  animation: hop 600ms ease-out;
+}
+.wiggle {
+  animation: wiggle 700ms ease-in-out;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: var(--shadow);
+  }
+  50% {
+    transform: scale(1.07);
+    box-shadow: 0 0 0 1.2vh rgba(255, 226, 140, 0.65);
+  }
+}
+@keyframes hop {
+  0% {
+    transform: translateY(-1vh) scale(1.04);
+  }
+  40% {
+    transform: translateY(-4vh) scale(1.08);
+  }
+  100% {
+    transform: translateY(-1vh) scale(1.04);
+  }
+}
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: translateY(-1vh) rotate(0);
+  }
+  30% {
+    transform: translateY(-1vh) rotate(-4deg);
+  }
+  65% {
+    transform: translateY(-1vh) rotate(3deg);
+  }
+}
+@keyframes star-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(2vh);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .hop,
+  .wiggle,
+  .star-pop,
+  .appear,
+  .confetti span {
+    animation: none;
+  }
+  /* No flight without motion: the product simply appears in the cargo. */
+  .flyer {
+    display: none;
+  }
+  .cargo .icon.arriving {
+    opacity: 1;
+  }
+}
+
+/* ---- Level choice --------------------------------------------------------------------------- */
+
+.level {
+  background: rgba(253, 250, 243, 0.35);
+}
+.level-cards {
+  display: flex;
+  gap: 5vh;
+}
+.level-card {
+  flex-direction: column;
+}
+
+/* ---- Order at level 3: a digit next to one picture ------------------------------------------ */
+
+.order-line {
+  display: flex;
+  align-items: center;
+  gap: 1vh;
+}
+
+/* ---- Sign faces: at level 3 a letter with its picture beside it, never overlapping it -------- */
+
+.sign-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5vh;
+}
+.sign-face .icon.companion {
+  height: 6vh;
+  width: 6vh;
+}
+.sign-face .icon.companion.big-companion {
+  height: 9vh;
+  width: 9vh;
+}
+
+/* ---- Stickers and journal ------------------------------------------------------------------- */
+
+.sticker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 13vh;
+  width: 13vh;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 0.8vh solid var(--paper);
+  box-shadow: var(--shadow);
+}
+.sticker {
+  transition:
+    transform 400ms ease,
+    border-color 400ms ease;
+}
+.sticker .icon {
+  height: 11vh;
+  width: 11vh;
+}
+.sticker.empty {
+  background: transparent;
+  box-shadow: none;
+  border: 0.5vh dashed var(--line);
+}
+.rewards {
+  display: flex;
+  align-items: center;
+  gap: 2vh;
+}
+.journal {
+  background: rgba(253, 250, 243, 0.45);
+}
+.journal-page {
+  flex-direction: column;
+  gap: 3vh;
+  padding: 3vh 5vh;
+}
+.stickers,
+.swatches,
+.garage-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2vh;
+}
+.swatch {
+  border-radius: 50%;
+  border: 0.6vh solid transparent;
+  transition:
+    transform 400ms ease,
+    border-color 400ms ease;
+}
+.swatch.selected {
+  border-color: var(--accent);
+  transform: scale(1.15);
+}
+/* The row the arrows act on: a soft background, its arrows visible. */
+.garage-row {
+  padding: 1.5vh 2vh;
+  border-radius: 3vh;
+  transition: background 400ms ease;
+}
+.garage-row > .icon.tiny {
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.garage-row.focus {
+  background: rgba(124, 179, 217, 0.18);
+}
+.garage-row.focus > .icon.tiny {
+  opacity: 1;
+}
+.sticker.selected {
+  border-color: var(--accent);
+  transform: scale(1.1);
+}
+.sticker.none .icon {
+  height: 8vh;
+  width: 8vh;
+}
+/* Truck preview with its roof sticker, above the cab. */
+.preview {
+  position: relative;
+}
+.roof-sticker {
+  position: absolute;
+  top: -1.5vh;
+  right: 2.5vh;
+  height: 6vh;
+  width: 6vh;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.roof-sticker .icon {
+  height: 5vh;
+  width: 5vh;
+}
