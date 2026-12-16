@@ -26,8 +26,10 @@ export type MissionEvent =
   | { readonly type: 'sayText'; readonly text: string }
   /** The horn (truck) or whistle (train). */
   | { readonly type: 'honk' }
-  /** A friend met on the road (album): the vehicle passed close to it, or delivered to it. */
-  /** `at`: where the friend stands (a roadside animal), for a little celebration there. */
+  /**
+   * A friend met: an animal honked at from close by (it joins the album), or a keeper delivered to.
+   * `at`: where a roadside animal stands, for a little celebration there.
+   */
   | { readonly type: 'friendMet'; readonly friend: FriendId; readonly at?: Vec2 }
   | { readonly type: 'effect'; readonly effect: EffectId }
   | { readonly type: 'missionComplete'; readonly missionId: string; readonly delivered: readonly ProductId[] };
@@ -53,11 +55,6 @@ export interface RunnerContext {
   readonly knowsLetter?: (shop: ShopId) => boolean;
 }
 
-/**
- * Runs one mission from its data (GDD §16, §17): order, loading, driving, junctions,
- * arrival, delivery and celebration. Pure logic, no rendering: fully testable headless.
- * Guarantees: no dead end, no failure, every mission can be completed (GDD §27).
- */
 /** Landmarks that put on a short show while the van waits. */
 export type ShowKind = 'crossing' | 'wash';
 const SHOW_KINDS: readonly string[] = ['crossing', 'wash'] satisfies readonly ShowKind[];
@@ -70,6 +67,11 @@ export interface LandmarkShow {
   readonly time: number;
 }
 
+/**
+ * Runs one mission from its data (GDD §16, §17): order, loading, driving, junctions,
+ * arrival, delivery and celebration. Pure logic, no rendering: fully testable headless.
+ * Guarantees: no dead end, no failure, every mission can be completed (GDD §27).
+ */
 export class MissionRunner {
   /** Builds the road while the vehicle drives (small planet world). */
   readonly route: RouteGenerator;
@@ -94,7 +96,6 @@ export class MissionRunner {
   private departAt: number | null = null;
   /** Friends met during this play (the journal keeps them for good). */
   private readonly met = new Set<FriendId>();
-  /** The level crossing being shown, its clock, and the crossings already passed. */
   /** The clients of this trip: the mission's shop, and on a tour a second one. */
   readonly stops: readonly MissionDef[];
   /** Index of the client being driven to, or null on a tour until the child has chosen. */
@@ -426,7 +427,7 @@ export class MissionRunner {
       if (this.state.current === 'DRIVING' && this.driveState.s >= decisionStart && this.chosen === null) {
         this.state.go('ROUTE_DECISION');
         this.idle = 0;
-        // On a free ride nothing is asked: the child just picks a road.
+        // In the training no sign is asked for: the child just picks a road.
         if (!this.mission.free) this.emit({ type: 'say', line: this.junctionLine() });
       }
       if (this.state.current === 'ROUTE_DECISION') {
@@ -563,7 +564,7 @@ export class MissionRunner {
     return this.honks;
   }
 
-  /** The horn sounds (the child's X, a happy toot on leaving). */
+  /** The horn sounds (the child's A, a happy toot on leaving). */
   private toot(): void {
     this.honks += 1;
     this.emit({ type: 'honk' });
@@ -649,7 +650,6 @@ export class MissionRunner {
     );
   }
 
-  /** Each play of the same mission and level drives a new road; the same play is reproducible. */
   /** Drawn from this play's seed (same as the road): a replay gives a new order, with other goods first. */
   private drawOrder(previous?: DrawnOrder): DrawnOrder {
     return drawOrder(
@@ -660,6 +660,7 @@ export class MissionRunner {
     );
   }
 
+  /** Each play of the same mission and level drives a new road; the same play is reproducible. */
   private seed(): number {
     return hashString(`${this.mission.id}:${this.level}:${this.plays}`);
   }

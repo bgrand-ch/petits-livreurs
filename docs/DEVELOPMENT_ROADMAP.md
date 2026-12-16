@@ -2,7 +2,9 @@
 
 Phases du GDD §25. Une case n'est cochée que si la définition de « terminé » (§28) est remplie.
 
-**État au 14.12.2026 :** phases 0 à 6 terminées. La **Mission 001 « Les glaces de Monsieur Ours »** (§16) est jouable de bout en bout à la manette. Elle a été essayée avec une vraie manette, puis ajustée d'après cet essai. Le porteur du projet teste chaque étape ; les enfants ne joueront qu'à la version finale de production. L'essai sur Raspberry Pi reste à faire.
+**État au 16/12/2026 :** phases 0 à 7d terminées, phase 8 en cours. Le jeu compte **huit missions** (4 en train, 4 en camionnette), six niveaux, un entraînement et un carnet, jouables à la manette comme au clavier. Le porteur du projet teste chaque étape ; les enfants ne joueront qu'à la version finale de production.
+
+Les phases terminées racontent ce qui a été fait **à ce moment-là** : certains choix ont été remplacés ensuite (Monsieur Ours est devenu Monsieur Lion, Madame Tortue Madame Girafe, le train n'a plus qu'un wagon, les trois niveaux sont devenus six). L'état actuel du jeu est décrit dans le [GDD](GAME_DESIGN_DOCUMENT.md).
 
 ## Phase 0 — Fondations ✅
 
@@ -123,7 +125,7 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 ## Phase 7d — Pédagogie et tournée ✅
 
 - [x] Échelle de six niveaux, une nouveauté par marche : aide visible, plus d'objets, points du dé, chiffres, lettres, tournée. Les niveaux 1 à 3 sont ouverts ; les suivants s'ouvrent après deux réussites. Le train s'arrête au niveau 3 (`config/levels.ts`, `progression/learning.ts`).
-- [x] Lettres dans un ordre fixe (G, S, F, T, P, C), dites avec leur mot (« G, comme glace ») : deux au départ, une de plus toutes les trois réussites, image qui rétrécit avec l'habitude. Onglet « mes lettres » dans le carnet.
+- [x] Lettres dans un ordre fixe (G, S, F, T, P, C, puis B et M avec les commerces ajoutés ensuite), dites avec leur mot (« G, comme glace ») : deux au départ, une de plus toutes les trois réussites, image qui rétrécit avec l'habitude. Onglet « mes lettres » dans le carnet.
 - [x] Panneaux de la boulangerie (croissant) et du magasin de jouets (tracteur) alignés sur le mot de leur lettre.
 - [x] Un objet d'un autre commerce dit où il va (« Ça, c'est pour Monsieur Lion, au glacier ! »).
 - [x] Tournée de deux clients (camionnette, niveau 6) : une carte et une moitié de benne par client, l'enfant choisit qui livrer en premier, livraison partielle, puis route vers le second client.
@@ -140,7 +142,7 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - [x] Retours de test : la table de la gare n'est plus enfoncée dans le quai (boutique reculée selon sa vraie profondeur) ; brocoli retiré ; carnet en carrousels d'une rangée, album et lettres visibles une fois remplis ; brume plus proche pour que les reliefs lointains ne surgissent plus.
 - [x] Wagon du train en petit wagon remorque : socle et plancher du pack gardés, ridelles en bois tout autour, montants abaissés en poteaux. Dépose chez le marchand animée : chaque marchandise arrive sur la table en petit arc depuis le véhicule (0,6 s).
 - [x] Passage goudron ↔ terre en dégradé doux sur 6 m (bordures après le dégradé) ; ciel bleu joyeux et nuancé, jamais blanc (ne se confond plus avec la neige) ; case sélectionnée qui se lève en 400 ms dans tous les menus ; jeu renommé « Petits Livreurs », titre de page « Petits Livreurs - Jeu de 3 à 6 ans », favicon de la camionnette.
-- [x] Tunnel : coque de la montagne et voûte dessinées dans le bon sens (le sommet était invisible de l'extérieur, les sapins semblaient le transpercer, le ciel se voyait au travers). Mascotte posée au milieu du vrai toit, mesuré sur le modèle (elle était trop en avant et flottait au-dessus du pare-brise). Montagne du tunnel dessinée sur ses deux faces (plus de filaments), sapins posés sur le rocher mesuré. Fin de l'entraînement avec la carte de fin des missions. Guidage audio des menus (étiquettes dites quand la sélection s'arrête). Commandes plus variées : au plus 2 objets identiques (3 aux niveaux des chiffres), autres produits en priorité quand on rejoue. Au carrefour de l'entraînement : deux mini panneaux (planchette sur son poteau, avec sa flèche), et règle générale de l'entraînement : la coche de réussite reste jusqu'à 25 m du prochain objectif (animal à klaxonner, carrefour, colis posé loin devant). Klaxon entendu par les animaux jusqu'à 14 m (au lieu de 10), en mission aussi ; ondes sonores qui partent du véhicule et klaxon à deux tons (enregistrement CC0 à fournir) (plus de flèche du milieu).
+- [x] Tunnel : coque de la montagne et voûte dessinées dans le bon sens (le sommet était invisible de l'extérieur, les sapins semblaient le transpercer, le ciel se voyait au travers). Mascotte posée au milieu du vrai toit, mesuré sur le modèle (elle était trop en avant et flottait au-dessus du pare-brise). Montagne du tunnel dessinée sur ses deux faces (plus de filaments), sapins posés sur le rocher mesuré. Fin de l'entraînement avec la carte de fin des missions. Guidage audio des menus (étiquettes dites quand la sélection s'arrête). Commandes plus variées : au plus 2 objets identiques (3 aux niveaux des chiffres), autres produits en priorité quand on rejoue. Au carrefour de l'entraînement : deux mini panneaux (planchette sur son poteau, avec sa flèche ; plus de flèche du milieu), et règle générale de l'entraînement : la coche de réussite reste jusqu'à 25 m du prochain objectif (animal à klaxonner, carrefour, colis posé loin devant). Klaxon entendu par les animaux jusqu'à 14 m (au lieu de 10), en mission aussi ; ondes sonores qui partent du véhicule et klaxon à deux tons (enregistrement CC0 à fournir).
 - [x] Vocabulaire d'animations commun (confettis, apparition, petit saut, vol, sélection) : chaque action se voit aussi sans le son. Cartes du carrefour de même largeur ; plus de cartes du carrefour sous la carte de fin de l'entraînement.
 
 ## Phase 8 — Audio, confort et optimisation ⏳
@@ -154,8 +156,9 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - [x] Passage à niveau : train deux fois plus lent, qui siffle deux fois ; la camionnette repart dès que la route est libre
 - [x] Station de lavage reconnaissable : parois vitrées, auvents rayés le long de la route, brosses à poils, flacon de savon, poussin sur son éponge (animations inchangées)
 - [x] Carnet plus calme : une seule animation par appui (la case choisie se lève), la sélection va jusqu'au bord de la rangée avant de la faire défiler
+- [x] Album complet : le « ? » disparaît une fois les 12 animaux rencontrés (les commerçants, absents de l'album, étaient comptés par erreur)
 - [ ] Essais avec de vraies manettes PlayStation et Nintendo
-- [ ] Musique douce optionnelle, réglages de volume
+- [x] Petite musique optionnelle, coupée par défaut (Y dans la pause)
 - [ ] A7 Coin parent caché (Start 3 s)
 - [ ] A8 Rituel de fin douce (option)
 - [ ] A10 Vibration légère (option)
@@ -166,10 +169,8 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 ## À discuter (retours du 15/12/2026)
 
 - **Inclusion** : garder « Petits Livreurs » au masculin, mais veiller à la mixité filles et garçons dans les personnages, les joueurs et les couleurs, sans tout dupliquer.
-- **Gare de départ du train** : aujourd'hui le train part de l'herbe puis rejoint les rails ; il devrait partir d'une vraie gare.
-- **Herbe et ciel sans nuances** : univers plat et lisse. Ajouter des nuances ou textures, de petites collines et bosses d'herbe, de petits champs (carottes ou autres).
-- **Menu pause** : fait, retour à l'accueil (B), continuer (A), musique (Y), plus rien dessous. Reste à afficher le commerçant et son accessoire comme sur l'écran du choix du niveau, et à alléger l'icône de pause noire.
-- **Départ et arrivée** : leur donner à chacun un décor et un style bien à eux, distincts du reste du monde.
+
+Déjà réglés depuis : gare de départ du train, nuances de l'herbe et du ciel, collines et champs, menu pause (commerçant, commerce et commande rappelés, icône plus légère), repères du départ et de l'arrivée (bannières vertes et rouges, lanternes).
 
 ## Idées pour plus tard (décision du 15/12/2026)
 
@@ -183,3 +184,4 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - Aux bifurcations, les extrémités des bordures laissent de petits raccords visibles.
 - Le test e2e du clavier échoue parfois sur le rendu logiciel lent des tests.
 - La courbure du monde (`WORLD.curvature`) et la place du panneau de bifurcation sont à confirmer à la manette.
+- Seuil « panneau visible au moins 6 s avant le choix » (GDD §31) : aucun test ne le vérifie encore.

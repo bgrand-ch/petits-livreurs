@@ -23,13 +23,13 @@ describe('MenuSelection', () => {
     expect(selection.index).toBe(1);
   });
 
-  it('moves by whole rows with up / down in a grid (village map: 6 missions, then the journal)', () => {
+  it('moves by whole rows with up / down in a grid (two rows of three, then one item)', () => {
     const selection = new MenuSelection(7, 3);
     selection.update(STEP, frame({ pressed: ['down'] }));
     expect(selection.index).toBe(3);
     selection.update(STEP, frame({ pressed: ['right'] }));
     selection.update(STEP, frame({ pressed: ['down'] }));
-    expect(selection.index).toBe(6); // The journal card, below the missions.
+    expect(selection.index).toBe(6); // The only item of the last row.
     selection.update(STEP, frame({ pressed: ['up'] }));
     expect(selection.index).toBe(3);
     selection.update(STEP, frame({ pressed: ['up'] }));

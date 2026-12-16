@@ -20,7 +20,7 @@ export interface RouteSpec {
   readonly destinationSign: SymbolId;
   /** Pictures that may stand on the other branches (other shops). */
   readonly otherSigns: readonly SymbolId[];
-  /** Free ride ("promenade"): the road never ends and every branch of a fork is a good one. */
+  /** The training: the road never ends and every branch of a fork is a good one. */
   readonly endless?: boolean;
   /**
    * A tour (level 6): the picture of the second client. The first fork shows both clients and
@@ -33,8 +33,10 @@ export interface RouteSpec {
 /** Steps of the main route, in order: road pieces, forks, the choice of a tour, the arrivals. */
 type PlanStep = 'road' | 'fork' | 'choice' | 'arrival';
 
-/** A piece that will be built when the vehicle gets close (its id is already known by its parent). */
-/** `target`: picture of the shop this part of the road leads to (the second one after a tour's first stop). */
+/**
+ * A piece that will be built when the vehicle gets close (its id is already known by its parent).
+ * `target`: picture of the shop this part of the road leads to (the second one after a tour's first stop).
+ */
 type Pending =
   /** `misses`: wrong turns in a row already taken at the fork of this step; `clearStart`: scenery-free start (beside a shop). */
   | { readonly kind: 'plan'; readonly start: Placement; readonly step: number; readonly target: SymbolId; readonly misses?: number; readonly clearStart?: number }
@@ -74,7 +76,7 @@ export class RouteGenerator {
   private ambiance: (typeof AMBIANCES)[Ambiance] = AMBIANCES.summer;
   private ambianceName: Ambiance = 'summer';
 
-  /** This play's ambiance (summer, spring or autumn). */
+  /** This play's ambiance (summer, spring, autumn or winter). */
   get currentAmbiance(): Ambiance {
     return this.ambianceName;
   }
@@ -96,7 +98,7 @@ export class RouteGenerator {
     // A tour: first the choice of the client, then the road to that shop.
     if (spec.tourWith) plan.push(...roads(), 'choice', ...roads(), 'arrival');
     for (let fork = 0; fork < spec.recipe.forks; fork++) plan.push(...roads(), 'fork');
-    // A free ride repeats "roads, then a fork" for ever; a mission ends with the arrival.
+    // The training repeats "roads, then a fork" for ever; a mission ends with the arrival.
     plan.push(...roads(), spec.endless ? 'fork' : 'arrival');
     this.plan = plan;
     if (spec.otherSigns.length < 2) throw new Error('RouteGenerator needs at least two other signs');
@@ -233,7 +235,7 @@ export class RouteGenerator {
   private buildPlanStep(id: string, pending: Extract<Pending, { kind: 'plan' }>): SegmentDef {
     const { start, step, target } = pending;
     const misses = pending.misses ?? 0;
-    // A free ride loops over its plan for ever.
+    // The training loops over its plan for ever.
     const kind = this.plan[this.spec.endless ? step % this.plan.length : step]!;
     if (kind === 'road') {
       return this.piece(id, this.roadShape(start), start, (end) => this.planEnd(end, step + 1, target), {
@@ -294,7 +296,7 @@ export class RouteGenerator {
         let wrongIndex = 0;
         const branches: Branch[] = sides.map((side) => {
           const segment = this.newId();
-          // On a free ride every road is a good one: each branch simply shows another picture.
+          // In the training every road is a good one: each branch simply shows another picture.
           const isCorrect = this.spec.endless ? true : side === correct;
           if (this.spec.endless) {
             this.pending.set(segment, { kind: 'branch', start: end, step, target, side, correct: true, misses, surface: this.pieceSurface });
@@ -475,7 +477,7 @@ export class RouteGenerator {
       let s = startMargin + between(this.random, 0, this.world.treeSpacing.min);
       while (s < total - endMargin) {
         if (nearLandmark(s, landmarks)) {
-          s += this.world.treeSpacing.min; // The hill or the stream needs the room.
+          s += this.world.treeSpacing.min; // The landmark needs the room.
           continue;
         }
         const placement = placementAt(points, s, this.world.sampleSpacing);
@@ -540,8 +542,8 @@ export class RouteGenerator {
   }
 
   /**
-   * At most one little surprise per piece (user request): a fish jumping out of the stream under
-   * a bridge, or sometimes a peekaboo or a parrot by the road. Rare, so it stays a treat.
+   * At most one little surprise per piece (user request): under a bridge, a fish jumping
+   * out of the stream or ducklings; elsewhere a peekaboo, a parrot or a balloon. Rare, so it stays a treat.
    */
   private surprise(points: readonly Vec2[], landmarks: readonly Landmark[], placed: readonly SceneryItem[], from: number, to: number): SceneryItem | null {
     const f = this.world.surprises;
@@ -571,8 +573,9 @@ export class RouteGenerator {
   }
 
   /**
-   * Sometimes a bridge over a stream or a short tunnel, in the middle part of an ordinary piece.
-   * A tunnel needs a nearly straight stretch: in a bend its wide hill would fold through the ground.
+   * Sometimes a landmark (bridge, tunnel; for the truck, car wash or level crossing) in the middle
+   * part of an ordinary piece. All but the bridge need a nearly straight stretch: in a bend, the
+   * wide mountain of a tunnel would fold through the ground.
    */
   private landmarks(points: readonly Vec2[], total: number): Landmark[] {
     const f = this.world.features;
@@ -584,7 +587,7 @@ export class RouteGenerator {
     if (total < length + 2 * f.landmarkMargin) return [];
     for (let attempt = 0; attempt < f.landmarkAttempts; attempt++) {
       const from = between(this.random, f.landmarkMargin, total - f.landmarkMargin - length);
-      // Tunnels and car washes need a nearly straight stretch; a bridge fits anywhere.
+      // A bridge fits anywhere; the others need a nearly straight stretch.
       if (kind === 'bridge' || this.turnAlong(points, from - f.tunnelStraightMargin, from + length + f.tunnelStraightMargin) <= f.tunnelMaxTurn) {
         const landmark: Landmark = { kind, from, to: from + length };
         // The long railway of a level crossing needs its own free ground across the meadow.
@@ -668,12 +671,11 @@ function sceneryGap(a: SceneryItem['kind'], b: SceneryItem['kind'], gap: WorldCo
   return gap.tree;
 }
 
-/** Scenery keeps off a landmark: the tunnel hill and the stream need the room. */
+/** Scenery keeps off a landmark: the mountain, the stream and the car wash need the room. */
 function nearLandmark(s: number, landmarks: readonly Landmark[]): boolean {
   return landmarks.some((l) => s > l.from - LANDMARK_SCENERY_MARGIN && s < l.to + LANDMARK_SCENERY_MARGIN);
 }
 
-/** Placement at arc length `s` along evenly spaced points. */
 /** The ground of a level crossing's railway, on both sides of the road (points every few metres). */
 export function railwayGround(points: readonly Vec2[], landmark: Landmark, world: Pick<WorldConfig, 'features' | 'sampleSpacing'> = WORLD): Vec2[] {
   const f = world.features;
@@ -683,6 +685,7 @@ export function railwayGround(points: readonly Vec2[], landmark: Landmark, world
   return ground;
 }
 
+/** Placement at arc length `s` along evenly spaced points. */
 function placementAt(points: readonly Vec2[], s: number, spacing: number): Placement {
   const i = Math.min(points.length - 2, Math.max(0, Math.floor(s / spacing)));
   const a = points[i]!;

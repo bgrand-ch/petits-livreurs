@@ -55,7 +55,7 @@ test('Mission 001 is fully playable with a gamepad, mistakes included', async ({
   await page.waitForTimeout(600);
   await shot(page, '02-order');
 
-  // Order → loading. First a wrong product (cake): it goes back, nothing is loaded.
+  // Order → loading. First a product not in the order: it goes back, nothing is loaded.
   await pressUntil(page, PAD.A, () => window.__PETITS_LIVREURS__.state === 'LOADING');
   await loadWrongProduct(page);
   expect((await snapshot(page)).loaded).toBe(0);
@@ -161,7 +161,7 @@ test('the keyboard plays a mission with its own keys shown, and pause freezes th
   }
   await waitForState(page, 'DRIVING');
 
-  // Steering held hard to one side: the truck never leaves the road.
+  // Steering held hard to one side: the truck stays on the road or its verge.
   await page.keyboard.down('ArrowLeft');
   await page.waitForTimeout(2500);
   await expectOnRoad(page);
@@ -206,7 +206,7 @@ test('Mission 002: the train passes its station once, comes back, and delivers t
   await page.waitForTimeout(600);
   await shot(page, '11-map-train-selected');
   await pressUntil(page, PAD.A, () => window.__PETITS_LIVREURS__.state === 'LEVEL_SELECT');
-  // Level 2: three apples.
+  // Level 2: a few more items to load.
   await pressUntil(page, PAD.RIGHT, () => window.__PETITS_LIVREURS__.selectedLevel === 2);
   await pressUntil(page, PAD.A, () => window.__PETITS_LIVREURS__.state === 'ORDER_PRESENTATION');
   const order = await snapshot(page);

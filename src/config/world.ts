@@ -16,20 +16,20 @@ export const WORLD = {
    * moving in the sky). Near: where the haze begins; far: where it is total.
    */
   fog: { near: 35, far: 75 },
-  /**
-   * Clouds on a ring around the vehicle, low enough to be seen just above the horizon by the
-   * follow camera (it sees up to about 9° above it). Each drifts round slowly at its own pace.
-   */
   /** The meadow's nuances: wide soft patches and a fine grain (shares of brightness, faint). */
   meadow: { patchScale: 0.05, patches: 0.13, grainScale: 2.4, grain: 0.05 },
   /** Little waves on the water: faint light bands rippling slowly (period about 7 s). */
   water: { scale: 1.6, speed: 0.9, lightness: 0.18 },
-  /** The sky's nuances: sun direction (rad) and the strength of its warm glow, horizon haze, faint ripples. */
   /**
+   * The sky's nuances: sun direction (rad) and the strength of its warm glow, horizon haze, faint ripples.
    * `band`: height (share of the dome) of the flat horizon band, exactly the fog colour, where far
    * fogged hills and mountains rise: they melt into it instead of showing as a pale blue patch (user feedback).
    */
   sky: { sunAzimuth: 0.9, sunElevation: 0.32, glow: 0.35, haze: 0.12, ripple: 0.12, band: 0.08 },
+  /**
+   * Clouds on a ring around the vehicle, low enough to be seen just above the horizon by the
+   * follow camera (it sees up to about 9° above it). Each drifts round slowly at its own pace.
+   */
   clouds: { count: 12, distance: { min: 85, max: 120 }, height: { min: 9, max: 17 }, size: { min: 0.9, max: 1.5 }, drift: { min: 0.25, max: 0.45 } },
   /** Radius of the ground disc that follows the vehicle (its edge is always below the horizon). */
   groundRadius: 140,
@@ -62,12 +62,12 @@ export const WORLD = {
   siblingKeepDistance: 16,
   /** Cruise boost on a detour after a wrong turn: a short, lively way back to the choice. */
   detourBoost: 1.6,
-  /** Cruise boost on the extra lap after a train passes its station. */
   /**
    * After this many wrong turns in a row at the same fork, the detour leads on past it:
    * the destination always comes within a bounded drive (GDD §27).
    */
   maxMissesPerFork: 3,
+  /** Cruise boost on the extra lap after a train passes its station. */
   lapBoost: 1.3,
   /** Shape attempts before falling back to a straight piece. */
   shapeAttempts: 8,
@@ -86,31 +86,32 @@ export const WORLD = {
   /** Scenery along a piece: one tree every few metres on each side, sometimes a house or an animal. */
   treeSpacing: { min: 6, max: 11 },
   sceneryOffset: { min: 6.5, max: 13 },
-  /** Bushes, flowers and rocks tried around each tree spot, between the verge and the trees. */
   /** Room between two scenery items (m): an animal keeps its own space, small decor nestles around trees. */
   sceneryGap: { house: 11, patch: 5, animal: 3, tree: 3, decor: 1.5 },  // house: room for its front garden too
+  /** Bushes, flowers and rocks tried around each tree spot, between the verge and the trees. */
   decorPerStep: 2,
   decorOffset: { min: 5.2, max: 12 },
   houseChance: 0.25,
   animalChance: 0.35,
   /** Each play draws its ambiance (trees and small things along the road, see AMBIANCES). */
   ambiances: { summer: 0.35, spring: 0.25, autumn: 0.22, winter: 0.18 },
+  /** Little grassy hills, low and round, now and then far from the road (any ambiance). */
+  hills: { chance: 0.12, offset: { min: 11, max: 14 } },
   /**
    * Summer patches (user request): now and then a little wheat or corn field, a flower bed, a camping
    * tent, farther from the road than a tree; water lilies on the stream under a bridge.
    */
-  /** Little grassy hills, low and round, now and then far from the road (any ambiance). */
-  hills: { chance: 0.12, offset: { min: 11, max: 14 } },
   summer: { patchChance: 0.2, offset: { min: 9, max: 12 }, weights: { wheat: 0.35, corn: 0.3, flowers: 0.2, tent: 0.15 }, lilyChance: 0.7, lilyOffset: 6.5 },
   /**
-   * Road surprises (user request): on an ordinary piece, sometimes a peekaboo or a parrot; under a
-   * bridge, sometimes a jumping fish. At most one per piece: a rare treat, never a show.
+   * Road surprises (user request): on an ordinary piece, sometimes a peekaboo, a parrot or a
+   * balloon; under a bridge, sometimes a jumping fish or ducklings. At most one per piece: a rare treat, never a show.
    */
   surprises: { chance: 0.4, bridgeChance: 0.6, weights: { peekaboo: 0.4, parrot: 0.3, balloon: 0.3 }, bridgeWeights: { fish: 0.5, ducks: 0.5 }, offset: 6.5, fishOffset: 5.5, parrotClearance: 12 },
 
   /**
    * Varied roads (user request 15/12/2026: "des routes pas toujours identiques"): surfaces,
-   * bridges over a stream and short tunnels on ordinary road pieces, never in a decision zone.
+   * bridges, short tunnels, car washes and level crossings on ordinary road pieces, never in a
+   * decision zone.
    */
   features: {
     surfaces: { asphalt: 0.55, dirt: 0.45 },
@@ -130,9 +131,9 @@ export const WORLD = {
     railwayClear: 4,
     railwayStep: 2,
     tunnelLength: 14,
-    /** A tunnel only sits where the road turns less than this (radians) along it: its wide hill would fold over itself in a bend. */
+    /** A tunnel only sits where the road turns less than this (radians) along it: its wide mountain would fold over itself in a bend. */
     tunnelMaxTurn: 0.3,
-    /** Extra road checked before and after the tunnel, where the hill still reaches. */
+    /** Extra road checked before and after the tunnel, where the mountain still reaches. */
     tunnelStraightMargin: 3,
     /** Positions tried along a piece to find a straight enough stretch. */
     landmarkAttempts: 6,

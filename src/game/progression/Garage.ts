@@ -1,7 +1,7 @@
 import type { InputFrame } from '../../input/InputActions';
 import type { DeliveryJournal } from './DeliveryJournal';
 import { MenuSelection, type MenuAction } from './MenuSelection';
-import type { FriendId } from './friends';
+import { ALBUM_IDS, type FriendId } from './friends';
 import { isEarned, type Sticker } from './stickers';
 import { KEEPERS, type ShopId } from '../catalog/catalog';
 import { LETTER_ORDER } from './learning';
@@ -11,8 +11,8 @@ export type GarageTab = 'colour' | 'mascot' | 'friends' | 'letters';
 export const GARAGE_TABS: readonly GarageTab[] = ['colour', 'mascot', 'friends', 'letters'];
 
 /**
- * The garage (GDD §15.3, §15.4; user feedback: "une seule chose à la fois"): three tabs, one shown
- * at a time. ↑ ↓ change the tab, ← → pick in it, and the choice applies at once to the big vehicle
+ * The garage (GDD §15.3, §15.4; user feedback: "une seule chose à la fois"): up to four tabs, one
+ * shown at a time. ↑ ↓ change the tab, ← → pick in it, and the choice applies at once to the big vehicle
  * shown above (no confirmation step). In the album, ← → pick a friend, shown big and heard.
  * Only what the child has earned is offered. A or B closes the garage. Pure: reads and writes the
  * journal only.
@@ -50,6 +50,11 @@ export class Garage {
   /** The letter looked at in "my letters", if any (shown big with its picture, and heard). */
   get letter(): ShopId | null {
     return this.letterOptions[this.letters.index] ?? null;
+  }
+
+  /** Every animal of the album has been met: nothing more to discover there (the keepers do not count). */
+  get albumComplete(): boolean {
+    return this.friendOptions.length >= ALBUM_IDS.length;
   }
 
   /** The friend looked at in the album, if any (shown big, heard when picked). */

@@ -4,7 +4,7 @@ import type { InputFrame } from '../../input/InputActions';
 export type MenuAction = 'moved' | 'confirm' | 'back' | null;
 
 /**
- * Selection in a menu laid out as a grid, row by row (village map, level choice, colours).
+ * Selection in a menu laid out as a grid, row by row; every menu today is a single row.
  * Left / right move by one, up / down by one row. Pure and bounded: moving past an edge simply
  * stays on the first / last item (GDD §7.2, §9.3).
  */

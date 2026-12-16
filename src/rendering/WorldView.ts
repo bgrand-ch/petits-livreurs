@@ -159,7 +159,6 @@ export class WorldView {
   private readonly groundHeight: number;
   /** Each client of the trip with its shop and keeper (two on a tour). */
   private readonly clients: readonly Client[];
-  /** The keeper enjoying the delivery once it is complete. */
   /** The village around the depot, prettier with each mission completed. */
   private readonly village: VillageView;
   private readonly splash: Splash;

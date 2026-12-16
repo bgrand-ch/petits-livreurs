@@ -235,12 +235,12 @@ body,
   padding: var(--space-2) var(--space-3);
   box-shadow: var(--shadow);
 }
-/* A prompt without a picture: a round pill. */
 /* What the key does: flat and dark, a little smaller than the key. */
 .choice .icon.ink {
   height: 8vh;
   width: 8vh;
 }
+/* A prompt without a picture: a round pill. */
 .choice.solo {
   padding: var(--space-2);
 }

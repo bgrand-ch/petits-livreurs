@@ -123,7 +123,7 @@ export const levelDotsIcon = (count: number): string => {
 };
 
 /**
- * A big digit or letter (level 3: numbers on the order, letters on the signs, GDD §3.4).
+ * A big digit or letter (numbers on the order from level 4, letters on the signs from level 5, GDD §3.4).
  * Drawn with the system's sans-serif font: no external font, fully offline.
  */
 export const glyphIcon = (glyph: string, colour: string = PALETTE.uiInk): string =>

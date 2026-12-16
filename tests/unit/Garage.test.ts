@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DeliveryJournal, type JournalStorage } from '../../src/game/progression/DeliveryJournal';
+import { FRIEND_IDS } from '../../src/game/progression/friends';
 import { Garage, roofStickerOf } from '../../src/game/progression/Garage';
 import { keeperStickers } from '../../src/game/progression/stickers';
 import { MISSIONS, rewardOrder } from '../../src/game/mission/missions';
@@ -95,6 +96,14 @@ describe('Garage (tabs: colour, mascot, then album and letters once filled; GDD 
     journal.meetFriend('lion');
     journal.meetFriend('cow');
     expect(new Garage(journal, STICKERS).friendOptions).toEqual(['cow']);
+  });
+
+  it('completes the album with the animals alone: the shopkeepers never count (no "?" left for ever)', () => {
+    const journal = journalWith(['mission-001']);
+    for (const id of FRIEND_IDS.filter((friend) => friend !== 'fish')) journal.meetFriend(id);
+    expect(new Garage(journal, STICKERS).albumComplete).toBe(false);
+    journal.meetFriend('fish');
+    expect(new Garage(journal, STICKERS).albumComplete).toBe(true);
   });
 
   it('closes with A or B', () => {

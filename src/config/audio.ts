@@ -3,10 +3,11 @@ import type { AnimalSpecies } from '../game/mission/Mission';
 import type { FriendId } from '../game/progression/friends';
 
 /**
- * Audio settings (GDD §14, §22). Separate voice / effects / music volumes.
- * Effects are synthesised with Web Audio until recorded files exist: no invented assets.
+ * Audio settings (GDD §14, §22). Effects are synthesised with Web Audio, except the few
+ * recordings listed in `EFFECT_FILES`.
  */
 export const AUDIO = {
+  /** Fixed balance between the channels: no volume setting in the game, the parent sets the computer's (GDD §14.6). */
   volumes: { voice: 0.9, effects: 0.5, music: 0.4 },
   /** Minimum silence between two non-priority lines (§31). */
   minGapBetweenLines: 3,

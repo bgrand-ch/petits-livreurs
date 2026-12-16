@@ -99,7 +99,7 @@ function checkLiveRoad(network: RoadNetwork, context: string): void {
       expect(landmark.from, `${context}: landmark of ${id}`).toBeGreaterThanOrEqual(WORLD.features.landmarkMargin - 1e-6);
       // The driven curve is a little shorter than the generator's polyline in bends.
       expect(landmark.to, `${context}: landmark of ${id}`).toBeLessThanOrEqual(length - WORLD.features.landmarkMargin / 2);
-      // A tunnel sits on a nearly straight stretch: its hill never folds through the ground in a bend.
+      // A tunnel sits on a nearly straight stretch: its mountain never folds through the ground in a bend.
       if (landmark.kind === 'tunnel') {
         const path = network.path(id);
         const heading = (s: number): number => Math.atan2(path.tangentAt(s).x, path.tangentAt(s).z);

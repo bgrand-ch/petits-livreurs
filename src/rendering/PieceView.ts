@@ -75,8 +75,10 @@ const PLATFORM_LENGTH = 9;
 export const PLATFORM_SIDE = -2.2;
 /** The train's start station: track behind the train to a buffer stop, platform alongside. */
 const STATION = { trackBehind: 8, platformAhead: -2, propsSide: 0.4, buffer: { width: 1.6, height: 0.7, depth: 0.4 } };
-/** Start and arrival markers: banners each side of the road (or of track and platform), lanterns. */
-/** (Road banners stand beyond the verge the truck may roll on: 2.8 m + half its width.) */
+/**
+ * Start and arrival markers: banners each side of the road (or of track and platform), lanterns.
+ * Road banners stand beyond the verge the truck may roll on: 2.8 m + half its width.
+ */
 const MARKERS = { roadSides: [-4.2, 4.2], trainSides: [-2.6, 4.2], startAhead: 3, poleHeight: 3, clothDrop: 0.8, lanternAhead: 1.2, lanternSide: 1.1 };
 /** Turn that makes local +Z face the track from its left side (and local X run along it). */
 export const FACE_TRACK_FROM_LEFT = -Math.PI / 2;
@@ -100,7 +102,7 @@ export interface PieceOptions {
  * One generated piece of road (small planet world) with everything on it: road and curbs or
  * railway, trees, houses, friendly animals, the fork sign and the station platform. It rises
  * from the ground when it appears far ahead and sinks back when the vehicle has left it, slowly
- * (no pop, GDD §5.1). Nothing else moves here except the animals when the game says so.
+ * (no pop, GDD §5.1). Only calm life moves here: the breeze, chimney smoke, the animals and the landmark shows.
  */
 export class PieceView {
   readonly root = new Group();

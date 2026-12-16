@@ -34,13 +34,15 @@ export type SegmentEnd =
       readonly passNext?: string;
     };
 
-/** What a truck road is made of (GDD §4.1: varied roads). The train always runs on rails. */
-/** A real road: tarmac or a dirt road, always clearly apart from the grass (user feedback). */
+/**
+ * What a truck road is made of (GDD §4.1: varied roads): a light paved road or a dirt road, always
+ * clearly apart from the grass (user feedback). The train always runs on rails.
+ */
 export type Surface = 'asphalt' | 'dirt';
 
-/** A bridge over a little stream, or a short tunnel through a hill, between two arc lengths. */
+/** Something special on a road piece, between two arc lengths. */
 export interface Landmark {
-  /** A bridge over a stream, a tunnel through a hill; on truck roads, a car wash or a level crossing. */
+  /** A bridge over a stream, a tunnel through a little mountain; on truck roads, a car wash or a level crossing. */
   readonly kind: 'bridge' | 'tunnel' | 'wash' | 'crossing';
   readonly from: number;
   readonly to: number;

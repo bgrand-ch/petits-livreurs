@@ -42,7 +42,6 @@ import { PALETTE } from '../config/palette';
 import { SHOPS } from '../game/catalog/catalog';
 import type { MissionDef } from '../game/mission/Mission';
 import type { OrderLine } from '../game/inventory/Inventory';
-import { FRIEND_IDS } from '../game/progression/friends';
 import type { GarageTab } from '../game/progression/Garage';
 import type { Sticker } from '../game/progression/stickers';
 import type { TrainingAction } from '../game/training/training';
@@ -118,7 +117,7 @@ const stickerMarkup = (sticker: Sticker, earned: boolean, extra = ''): string =>
 
 /**
  * Village menu as a carousel (user feedback 15/12/2026): one big character with their shop and
- * vehicle, ← → to meet the next one. Only missions: A picks the one shown, B opens the journal.
+ * vehicle, ← → to meet the next one. The training is the last card. A picks the one shown, B opens the journal.
  * No stars here: the journal keeps them.
  */
 export class MissionMapScreen extends Screen {
@@ -218,7 +217,7 @@ export class LevelScreen extends Screen {
   }
 }
 
-/** The shopkeeper presents the order with big pictures, or digits at level 3 (GDD §3.4, §10.1). */
+/** The shopkeeper presents the order with big pictures, dice dots at level 3, digits from level 4 (GDD §3.4, §10.1). */
 export class OrderScreen extends Screen {
   constructor() {
     super('order');
@@ -464,10 +463,10 @@ export class CompleteScreen extends Screen {
 
 /**
  * The garage (GDD §15.3, §15.4; user feedback: one thing at a time, understandable at 3): the
- * child's vehicle shown big, with three tabs stacked on the left (↑ ↓): its colour, the little
- * mascot on its roof, the album of friends met on the road. The tab's choices sit in one row
- * (← →) and apply at once to the big vehicle. Only what is earned is shown, plus one "?" when
- * there is more to discover.
+ * child's vehicle shown big, with up to four tabs stacked on the left (↑ ↓): its colour, the
+ * little mascot on its roof, the album of animals met on the road, the letters already followed.
+ * The tab's choices sit in one row (← →) and apply at once to the big vehicle. Only what is earned
+ * is shown, plus one "?" when there is more to discover.
  */
 export class JournalScreen extends Screen {
   /** Tab and choice shown last time: only the tile just selected rises, the other stays still. */
@@ -525,12 +524,12 @@ export class JournalScreen extends Screen {
       selected = g.letters.index;
       complete = g.letterOptions.length >= Object.keys(SHOPS).length;
     } else {
-      // The album: the friends met so far.
+      // The album: the animals met so far.
       items = g.friendOptions.map(
         (id, i) => `<div class="tile choice-dot${i === g.friends.index ? ' selected' : ''}" data-testid="friend" data-friend="${id}">${icon(friendIcon(id), 'icon')}</div>`,
       );
       selected = g.friends.index;
-      complete = g.friendOptions.length >= FRIEND_IDS.length;
+      complete = g.albumComplete;
     }
     if (!complete) items.push(more);
     const first = stripStart(this.firstShown[g.tab], selected, items.length, STRIP_SIZE, !complete);

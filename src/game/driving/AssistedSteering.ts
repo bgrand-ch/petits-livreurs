@@ -15,7 +15,7 @@ export interface DriveState {
   readonly speed: number;
   /** The speed the child has chosen (kept a while when the buttons are released). */
   readonly chosenSpeed: number;
-  /** Time since the last press on A or B (the chosen speed then glides back to the standard one). */
+  /** Time since the last press on ↑ or ↓ (the chosen speed then glides back to the standard one). */
   readonly speedIdle: number;
   /** Total distance travelled (drives wheel rotation). */
   readonly distance: number;

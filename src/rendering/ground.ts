@@ -4,7 +4,7 @@ import { curved } from './curvedWorld';
 
 const MEADOW = WORLD.meadow;
 
-/** Soft value noise (0–1) and the meadow's shading: wide gentle patches and a very fine grain. */
+/** The meadow's shading: wide gentle patches and a very fine grain. */
 const MEADOW_FRAGMENT = /* glsl */ `
 #include <color_fragment>
 float patches = meadowNoise( vGroundXZ * ${MEADOW.patchScale.toFixed(3)} ) * 0.6 + meadowNoise( vGroundXZ * ${(MEADOW.patchScale * 2.8).toFixed(3)} ) * 0.4;
@@ -12,6 +12,7 @@ float grain = meadowNoise( vGroundXZ * ${MEADOW.grainScale.toFixed(3)} );
 diffuseColor.rgb *= ${(1 - MEADOW.patches / 2).toFixed(3)} + ${MEADOW.patches.toFixed(3)} * patches + ${MEADOW.grain.toFixed(3)} * ( grain - 0.5 );
 `;
 
+/** Soft value noise (0–1). */
 const NOISE = /* glsl */ `
 varying vec2 vGroundXZ;
 float meadowHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }

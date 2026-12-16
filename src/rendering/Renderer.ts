@@ -15,14 +15,14 @@ export function supportsWebGL2(): boolean {
   }
 }
 
-/**
- * Owns the WebGL renderer, the scene and the lighting. Soft, fixed daylight
- * (no day/night cycle, appendix A11), one directional light with optional soft shadow.
- */
 /** Sun offset from the point it lights (the vehicle), and the half size of its shadow area. */
 const SUN_OFFSET = { x: -32, y: 60, z: -32 };
 const SHADOW_EXTENT = 45;
 
+/**
+ * Owns the WebGL renderer, the scene and the lighting. Soft, fixed daylight
+ * (no day/night cycle, appendix A11), one directional light with optional soft shadow.
+ */
 export class Renderer {
   readonly scene = new Scene();
   readonly webgl: WebGLRenderer;

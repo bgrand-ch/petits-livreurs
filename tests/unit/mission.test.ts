@@ -55,7 +55,7 @@ function loadAndGo(runner: MissionRunner, state: GameState): void {
   );
 }
 
-/** Drives on, holding A; at every fork takes the right branch, or a wrong one while `wrong()` says so. */
+/** Drives on, holding ↑; at every fork takes the right branch, or a wrong one while `wrong()` says so. */
 function driveTo(runner: MissionRunner, state: GameState, until: () => boolean, wrong: () => boolean = () => false, budget = 300): number {
   return runUntil(
     runner,
@@ -574,7 +574,7 @@ describe('MissionRunner — car wash show', () => {
 });
 
 describe('MissionRunner — Mission 002 (train)', () => {
-  /** Loads the three apples (level 2) and leaves the station. */
+  /** Loads this play's order (level 2: three items in this first play) and leaves the station. */
   function departed() {
     const ctx = setup(MISSION_002, 2);
     const { state, runner } = ctx;
@@ -592,13 +592,13 @@ describe('MissionRunner — Mission 002 (train)', () => {
     expect(events).toContainEqual({ type: 'say', line: 'arrivingGiraffe' });
   });
 
-  it('passes the station once when A is held, then always stops: never a failure (GDD §8.4)', () => {
+  it('passes the station once when ↑ is held, then always stops: never a failure (GDD §8.4)', () => {
     const { state, runner, events } = departed();
     const holdUp = (): InputFrame => frame({ held: ['up'] });
     runUntil(runner, holdUp, () => runner.stationPasses === 1);
     expect(events).toContainEqual({ type: 'say', line: 'anotherLap' });
 
-    // Still holding A: the second time, the assisted stop takes over.
+    // Still holding ↑: the second time, the assisted stop takes over.
     runUntil(runner, holdUp, () => state.current === 'DELIVERY');
     expect(state.current).toBe('DELIVERY');
     expect(runner.stationPasses).toBe(GAMEPLAY.maxStationPasses);
@@ -610,7 +610,7 @@ describe('MissionRunner — Mission 002 (train)', () => {
     expect(events).toContainEqual({ type: 'missionComplete', missionId: 'mission-002', delivered });
   });
 
-  it('stays exactly on its rails, even with the stick held, and whistles on X', () => {
+  it('stays exactly on its rails, even with the stick held, and whistles on A', () => {
     const { state, runner, events } = departed();
     runner.update(STEP, frame({ pressed: ['a'] }));
     expect(events).toContainEqual({ type: 'honk' });

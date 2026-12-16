@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
-// `assets/` (models, sounds, voices) is served as-is from the site root:
-// assets/audio/voices/letsGo.mp3 → /audio/voices/letsGo.mp3
+// `assets/` (models, icons, sounds, licences) is served as-is from the site root:
+// assets/audio/ui/click-a.ogg → /audio/ui/click-a.ogg
 export default defineConfig({
   publicDir: 'assets',
   build: {

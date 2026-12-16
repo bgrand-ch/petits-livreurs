@@ -34,7 +34,7 @@ export interface UiContext {
   readonly levelOptions: readonly LevelId[];
   /** Letters on the signs of the mission being played (level 5+), or null for pictures. */
   readonly letters: LetterProgress | null;
-  /** Decoration choices of the journal (roof sticker, colour). */
+  /** The garage: colour, roof mascot, album of animals, letters. */
   readonly garage: Garage;
   /** Sticker on the vehicle roof, if any. */
   readonly roofSticker: Sticker | null;
