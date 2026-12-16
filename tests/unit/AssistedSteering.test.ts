@@ -64,7 +64,7 @@ describe('assisted driving', () => {
     }
   });
 
-  it('slows gradually to a walking pace with B, never stops, keeps the speed a while, then returns to the standard one', () => {
+  it('slows gradually to a walking pace with ↓, never stops, keeps the speed a while, then returns to the standard one', () => {
     const cruising = run(5, idle).at(-1)!;
     expect(cruising.speed).toBeCloseTo(DRIVING.cruiseSpeed, 5);
     const halfway = run(0.5, { ...idle, brake: true }, cruising).at(-1)!;

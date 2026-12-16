@@ -18,15 +18,16 @@ const BASE = [
   [-3.6, -1.3, 0.2, 4.2],
   [3.8, -1.2, -0.2, 4.4],
 ] as const;
-/**
- * A sky gradient (pale at the horizon, bluer above) and a few slow clouds. It follows the
- * vehicle, so the sky always looks the same: calm and stable (GDD §5.1).
- */
+
 /** The colour of the sky at the horizon: the fog takes it, so the far world melts into the sky. */
 export function horizonColour(): Color {
   return new Color(PALETTE.skyHorizon).lerp(new Color(PALETTE.cloud), SKY.haze);
 }
 
+/**
+ * A sky gradient (pale at the horizon, bluer above) and a few slow clouds. It follows the
+ * vehicle, so the sky always looks the same: calm and stable (GDD §5.1).
+ */
 export class Sky {
   readonly root = new Group();
   private readonly geometries: BufferGeometry[] = [];

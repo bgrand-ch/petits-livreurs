@@ -33,8 +33,8 @@ const DUCKS = { count: 3, height: 0.45, gap: 0.6, walk: 2.2, turn: 0.6, duration
 /**
  * A little surprise by the road (user request), played once when the vehicle comes near: an
  * animal popping out of a bush, a parrot flying off, a balloon slipping away, a fish jumping out
- * of the stream, ducklings waddling by. Slow and
- * short, with a soft sound: a treat, never a show. Faces the road (local +Z towards it).
+ * of the stream, ducklings waddling by. Slow and short, with a soft sound: a treat, never a show.
+ * Faces the road (local +Z towards it).
  */
 export class SurpriseView {
   readonly root = new Group();
@@ -45,7 +45,7 @@ export class SurpriseView {
   private clock = 0;
   private readonly geometries: BufferGeometry[] = [];
   private readonly material: MeshLambertMaterial | null = null;
-  /** True once the actor has left for good (the parrot flown away) and been removed. */
+  /** True once the actor has left for good (the parrot or the balloon flown away) and been removed. */
   private gone = false;
 
   constructor(

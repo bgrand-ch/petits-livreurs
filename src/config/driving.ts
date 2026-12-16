@@ -5,7 +5,7 @@
 export const DRIVING = {
   /** Width of the drivable road surface. */
   roadWidth: 4,
-  /** Maximum lateral offset from the centre line: the truck always stays on the road. */
+  /** Offset of the edge lanes from the centre line; beyond them, only the grass verge (`vergeLateral`). */
   maxLateral: 1.2,
   /**
    * Number of virtual lanes, spread evenly across ±maxLateral
@@ -15,12 +15,13 @@ export const DRIVING = {
   lanes: 5,
 
   /**
-   * The child chooses the speed (user request 15/12/2026), and it is kept when the button is
-   * released: holding ↑ raises it gradually up to `maxSpeed`, holding ↓ lowers it gradually down
-   * to `minSpeed`, a walking pace to look at the countryside. Never zero: the vehicle always moves
-   * (§31). The real speed then follows softly, so the child feels it speed up and slow down.
+   * The child chooses the speed (user request 15/12/2026), kept for a few seconds once the key is
+   * released (`speedReturnDelay`): holding ↑ raises it gradually up to `maxSpeed`, holding ↓ lowers
+   * it gradually down to `minSpeed`, a walking pace to look at the countryside. Never zero: the
+   * vehicle always moves (§31). The real speed then follows softly, so the child feels it change.
+   *
+   * Standard speed, comfortable for every child: the start, and where the speed comes back to.
    */
-  /** Standard speed, comfortable for every child: the start, and where the speed comes back to. */
   cruiseSpeed: 3,
   /** Walking pace: the slowest the child can choose. */
   minSpeed: 0.8,

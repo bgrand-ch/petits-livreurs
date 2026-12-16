@@ -26,7 +26,7 @@ export function openLevels(vehicle: VehicleId, winsAt: (level: LevelId) => numbe
 /**
  * Order in which the letters come (user request: never at random). The van's shops first (the
  * letters are a van level), easy to tell apart by eye and by ear: G, S, F, T, then the train
- * shops P, C and B (C after P: it looks like G).
+ * shops P, C, B and M (C after P: it looks like G).
  */
 export const LETTER_ORDER: readonly ShopId[] = ['glacier', 'confiserie', 'florist', 'toyShop', 'market', 'bakery', 'fruitStand', 'greengrocer'];
 

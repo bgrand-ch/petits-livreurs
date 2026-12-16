@@ -208,7 +208,7 @@ export const DECOR_MODELS: readonly ModelSpec[] = [
  * The ambiance of a play (user request: randomness in the world): which trees and small things
  * grow along the road. Summer: green trees, flowers, and its own patches (little fields,
  * a tent, water lilies: SUMMER_MODELS). Spring: green trees, flowers and bushes.
- * Autumn: russet trees and pines, pumpkins, mushrooms and logs.
+ * Autumn: russet trees and pines, pumpkins, mushrooms and logs. Winter: the snowy Holiday Kit.
  */
 export type Ambiance = 'summer' | 'spring' | 'autumn' | 'winter';
 const isFall = (spec: ModelSpec): boolean => spec.model.includes('_fall') || spec.model.includes('autumn');
@@ -278,8 +278,6 @@ export const MARKER_MODELS = {
   bench: height('holiday/bench', 0.7),
 } as const;
 
-/** The vase where Madame Abeille puts her flowers after the delivery. */
-
 /** The wooden plank fence that lines both sides of a bridge (Nature Kit). */
 export const BRIDGE_RAIL_MODEL = height('nature/fence_planks', 0.6);
 
@@ -336,10 +334,6 @@ export const SHOP_DISPLAY_MODELS = {
 } as const;
 
 /**
- * Pack material colours replaced by ours, by material name, so every kit shares one countryside
- * (the Nature Kit's turquoise grass becomes the meadow green).
- */
-/**
  * Colours for one model only (a material name shared with other models keeps its own colour there):
  * the mountain's rocks are stone grey, not earth (user feedback: "des cailloux de terre").
  */
@@ -364,13 +358,16 @@ export const BUILDING_REPAINTS: readonly AtlasRepaint[] = [
 /** The buildings (not the trees, awnings or planters of the same packs). */
 export const isBuilding = (model: string): boolean => /^(suburban|commercial)\/building-/.test(model);
 
+/**
+ * Pack material colours replaced by ours, by material name, so every kit shares one countryside
+ * (the Nature Kit's turquoise grass becomes the meadow green).
+ */
 export const MATERIAL_COLOURS: Readonly<Record<string, string>> = {
   grass: PALETTE.packGrass,
   leafsGreen: PALETTE.packLeaves,
   leafsDark: PALETTE.packLeavesDark,
 };
 
-/** Every model above, for preloading. */
 /** Summer patches: a little wheat or corn field, a flower bed, a camping tent, water lilies. */
 export const SUMMER_MODELS = {
   wheat: height('nature/crops_wheatStageB', 0.9),
@@ -392,6 +389,7 @@ export const SURPRISE_MODELS = {
   bush: height('nature/plant_bushLarge', 1.4),
 } as const;
 
+/** Every model above, for preloading. */
 export function allModelSpecs(): ModelSpec[] {
   return [
     ...Object.values(SURPRISE_MODELS),

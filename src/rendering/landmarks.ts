@@ -15,7 +15,7 @@ import { localBox } from './vehicleParts';
 import { BRIDGE_RAIL_MODEL, MOUNTAIN_MODELS, VEHICLE_MODELS, WASH_CHICK_MODEL } from '../config/models';
 import { waterMaterial } from './water';
 
-// Tunnel: a grassy hill with a stone arch, high enough for the follow camera (4.6 m up).
+// Tunnel: a little rocky mountain with a stone arch, high enough for the follow camera (4.6 m up).
 const TUNNEL_INNER = { halfWidth: 3.3, height: 5.6 };
 /** The little rocky mountain: half width and height at its peak, roughness, how fast it rises. */
 const MOUNTAIN = {
@@ -68,7 +68,7 @@ export function buildLandmark(landmark: Landmark, path: PathSampler, materials: 
 }
 
 /**
- * A short tunnel through a round grassy hill (user request "des tunnels"): bright stone arch,
+ * A short tunnel through a little rocky mountain (user request "des tunnels"): bright stone arch,
  * open at both ends, curving with the road. Never dark or scary: the sun still lights both ends.
  */
 function buildTunnel(landmark: Landmark, path: PathSampler, materials: MaterialLibrary, models: ModelSource): Built {
@@ -158,8 +158,9 @@ function buildTunnel(landmark: Landmark, path: PathSampler, materials: MaterialL
 /**
  * Car wash (user feedback: two bare arches "looked like nothing"): a pale floor between two glass
  * walls, a striped awning along each, bristly brushes on their stands, a soap bottle and a chick on
- * its sponge: "washing" without a word to read. Nothing on the roofs (user request). Rule (user request): everything runs along the road, nothing
- * ever crosses it, so the follow camera goes through freely and always sees the van.
+ * its sponge: "washing" without a word to read. Nothing on the roofs (user request).
+ * Rule (user request): everything runs along the road, nothing ever crosses it, so the follow camera
+ * goes through freely and always sees the van.
  */
 const WASH = {
   side: DRIVING.roadWidth / 2 + 0.45,
@@ -313,9 +314,8 @@ function brushStand(below: number): BufferGeometry {
 }
 
 /**
- * A car wash across a truck road (user requests: "une station de lavage où le camion ressort tout
- * propre avec des bulles"; then "la mousse est trop brève, on ne comprend pas"). The van stops
- * in the middle and the show (`GAMEPLAY.wash`) plays slowly, each step with its sound: white foam
+ * A car wash along a truck road (user request: the van comes out clean, with bubbles; user
+ * feedback: the foam was too short to understand). The van stops in the middle and the show (`GAMEPLAY.wash`) plays slowly, each step with its sound: white foam
  * grows over the van, the brushes come and scrub, blue water rinses the foam away, little
  * sparkles say it is clean. Then the van goes on.
  */
@@ -472,7 +472,7 @@ function buildCrossing(landmark: Landmark, path: PathSampler, materials: Materia
   group.rotation.y = middle.heading;
   const box = (w: number, h: number, d: number, colour: string, x: number, y: number, z: number, parent: Object3D = group): Mesh => {
     // Long pieces (ballast, rails) get a vertex every metre: the world is curved vertex by vertex,
-    // and a 30 m box bent only at its ends would sink under the round meadow in its middle.
+    // and a long box bent only at its ends would sink under the round meadow in its middle.
     const geometry = w > CROSSING.longPiece ? new BoxGeometry(w, h, d, Math.ceil(w / CROSSING.bendEvery), 1, 1) : new RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.3);
     geometries.push(geometry);
     const mesh = new Mesh(geometry, materials.get(colour));

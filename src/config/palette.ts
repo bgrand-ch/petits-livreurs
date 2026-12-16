@@ -52,7 +52,7 @@ export const PALETTE = {
   barrierWhite: '#fdfaf3',
   /** The little rocky mountain the tunnel goes through. */
   mountainRock: '#c4b8a6',
-  // Car wash: coral and cream walls, a striped awning, two soft rollers, white bubbles
+  // Car wash: glass walls, a coral and cream striped awning, two soft brushes, white bubbles
   washPipe: '#86c9f2',
   washFloor: '#d8ecf3',
   washGlass: '#a9defa',
