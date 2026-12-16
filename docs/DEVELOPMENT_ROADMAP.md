@@ -153,6 +153,7 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - [x] Audit visuel : cartes de direction et de commande mieux espacées, garage opaque avec un grand véhicule, village toujours vert derrière le menu, bâtiments et tunnel aux couleurs douces
 - [x] Passage à niveau : train deux fois plus lent, qui siffle deux fois ; la camionnette repart dès que la route est libre
 - [x] Station de lavage reconnaissable : parois vitrées, auvents rayés le long de la route, brosses à poils, flacon de savon, poussin sur son éponge (animations inchangées)
+- [x] Carnet plus calme : une seule animation par appui (la case choisie se lève), la sélection va jusqu'au bord de la rangée avant de la faire défiler
 - [ ] Essais avec de vraies manettes PlayStation et Nintendo
 - [ ] Musique douce optionnelle, réglages de volume
 - [ ] A7 Coin parent caché (Start 3 s)
