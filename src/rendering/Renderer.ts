@@ -1,5 +1,5 @@
-import { Sky } from './Sky';
-import { Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, Scene, WebGLRenderer, type Camera } from 'three';
+import { horizonColour, Sky } from './Sky';
+import { DirectionalLight, Fog, HemisphereLight, PCFShadowMap, Scene, WebGLRenderer, type Camera } from 'three';
 import type { QualityProfile } from '../config/quality';
 import { PALETTE } from '../config/palette';
 import { WORLD } from '../config/world';
@@ -40,9 +40,9 @@ export class Renderer {
     this.webgl.domElement.classList.add('game-canvas');
     container.appendChild(this.webgl.domElement);
 
-    this.scene.background = new Color(PALETTE.skyHorizon);
+    this.scene.background = horizonColour();
     // The fog melts the far world into the horizon colour of the sky dome.
-    this.scene.fog = new Fog(PALETTE.skyHorizon, WORLD_FOG.near, WORLD_FOG.far);
+    this.scene.fog = new Fog(horizonColour(), WORLD_FOG.near, WORLD_FOG.far);
     this.scene.add(this.sky.root);
     this.addLights();
     this.resize();

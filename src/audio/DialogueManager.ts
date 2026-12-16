@@ -1,9 +1,9 @@
 import { AUDIO } from '../config/audio';
-import { LINES, type LineId } from '../game/dialogue/lines';
+import { lineText, type LineId } from '../game/dialogue/lines';
 
-/** Plays one voice line. Implementations: recorded files, or speech synthesis. */
+/** Says one sentence. Implementation: the browser's speech synthesis. */
 export interface VoicePlayer {
-  play(id: LineId, text: string, volume: number): void;
+  play(text: string, volume: number): void;
   stop(): void;
   readonly speaking: boolean;
 }
@@ -13,10 +13,13 @@ export interface VoicePlayer {
  * - never two lines at the same time;
  * - a priority line interrupts the current one (e.g. counting during the delivery);
  * - non-priority lines keep a calm gap; only the latest pending line is kept (no queue build-up);
- * - nothing is ever repeated automatically, and the game never waits for a line to finish.
+ * - nothing is ever repeated automatically, and the game never waits for a line to finish;
+ * - a menu label (what is selected) is said once the child rests on it, and cuts what is said: the
+ *   child drives these labels one at a time (user request: everything audio-guided).
  */
 export class DialogueManager {
-  private pending: LineId | null = null;
+  private pending: string | null = null;
+  private label: { readonly text: string; readonly at: number } | null = null;
   private lastEnded = -Infinity;
   private wasSpeaking = false;
   private enabled = true;
@@ -26,17 +29,35 @@ export class DialogueManager {
     private readonly player: VoicePlayer,
     private readonly now: () => number,
     private readonly minGap: number = AUDIO.minGapBetweenLines,
+    private readonly labelDelay: number = AUDIO.labelDelay,
+    /** The words of a line: they name the keys of the device in use. */
+    private readonly textOf: (line: LineId) => string = (line) => lineText(line, 'xbox'),
   ) {}
 
+  /** Names what is selected in a menu, once the selection rests (replaces a label not said yet). */
+  sayLabel(text: string): void {
+    if (!this.enabled) return;
+    this.label = { text, at: this.now() };
+  }
+
   say(line: LineId, priority = false): void {
+    this.schedule(this.textOf(line), priority);
+  }
+
+  /** A sentence put together during play (the drawn order), same calm rules as the lines. */
+  sayText(text: string, priority = false): void {
+    this.schedule(text, priority);
+  }
+
+  private schedule(text: string, priority: boolean): void {
     if (!this.enabled) return;
     if (priority) {
       this.pending = null;
       this.player.stop();
-      this.start(line);
+      this.start(text);
       return;
     }
-    this.pending = line;
+    this.pending = text;
     this.flush();
   }
 
@@ -45,12 +66,21 @@ export class DialogueManager {
     const speaking = this.player.speaking;
     if (this.wasSpeaking && !speaking) this.lastEnded = this.now();
     this.wasSpeaking = speaking;
+    if (this.label && this.now() - this.label.at >= this.labelDelay) {
+      const { text } = this.label;
+      this.label = null;
+      this.pending = null;
+      this.player.stop();
+      this.start(text);
+      return;
+    }
     this.flush();
   }
 
   /** Silences the voice and forgets pending lines (pause, mission change). */
   stop(): void {
     this.pending = null;
+    this.label = null;
     if (this.player.speaking) this.lastEnded = this.now();
     this.player.stop();
     this.wasSpeaking = false;
@@ -68,13 +98,13 @@ export class DialogueManager {
   private flush(): void {
     if (this.pending === null || this.player.speaking) return;
     if (this.now() - this.lastEnded < this.minGap) return;
-    const line = this.pending;
+    const text = this.pending;
     this.pending = null;
-    this.start(line);
+    this.start(text);
   }
 
-  private start(line: LineId): void {
-    this.player.play(line, LINES[line], this.volume);
+  private start(text: string): void {
+    this.player.play(text, this.volume);
     this.wasSpeaking = true;
   }
 }

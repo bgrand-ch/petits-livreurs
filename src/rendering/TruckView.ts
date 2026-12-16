@@ -3,9 +3,10 @@ import { VEHICLE_MODELS, VEHICLE_PAINT_SWATCHES } from '../config/models';
 import type { KeeperId, ProductId } from '../game/catalog/catalog';
 import type { Pose } from '../game/driving/pose';
 import type { ModelSource } from './ModelLibrary';
+import { placeLoosely } from './cargoLayout';
 import { createProductMesh } from './products';
 import { RoofMascot } from './RoofMascot';
-import { findWheels, localBox, wheelRadius } from './vehicleParts';
+import { findWheels, localBox, roofSpot, wheelRadius } from './vehicleParts';
 import type { VehicleMotion, VehicleView } from './VehicleView';
 
 /** Cargo slots on the flat bed, as fractions of the truck's half width and length (faces +Z). */
@@ -18,8 +19,8 @@ const CARGO_SLOTS = [
 ] as const;
 /** The bed floor, as a fraction of the truck height (Kenney "truck-flat"). */
 const BED_HEIGHT = 0.42;
-/** The cab roof is the top of the model; its centre lies this far forward (fraction of half length). */
-const CAB_CENTRE = 0.42;
+/** The cab is in the front half of the van: its roof is looked for there. */
+const CAB_RANGE = [0, 1] as const;
 
 /**
  * The delivery truck (GDD §8.1): Kenney's flatbed truck, so the cargo is visible on the bed
@@ -33,6 +34,8 @@ export class TruckView implements VehicleView {
   private readonly wheels: Object3D[];
   private readonly radius: number;
   private readonly cargo = new Group();
+  /** Height of the truck bed floor, where the cargo rests between hops. */
+  private bedHeight = 0;
   private readonly halfWidth: number;
   private readonly halfLength: number;
   private cargoKey = '';
@@ -46,8 +49,9 @@ export class TruckView implements VehicleView {
     const height = Math.max(1, box.max.y);
     this.wheels = findWheels(this.body);
     this.radius = wheelRadius(this.wheels[0], 0.3);
-    this.mascot = new RoofMascot(models, 0, height, this.halfLength * CAB_CENTRE);
-    this.cargo.position.y = height * BED_HEIGHT;
+    this.mascot = new RoofMascot(models, roofSpot(this.body, CAB_RANGE), this.body.scale.x);
+    this.bedHeight = height * BED_HEIGHT;
+    this.cargo.position.y = this.bedHeight;
     this.body.add(this.cargo, this.mascot.root);
   }
 
@@ -63,11 +67,18 @@ export class TruckView implements VehicleView {
   setMotion(motion: VehicleMotion): void {
     this.body.position.y = motion.bounce;
     this.body.rotation.z = motion.roll;
+    this.body.rotation.x = motion.pitch;
+    this.body.scale.set(1 - motion.squash / 2, 1 + motion.squash, 1 - motion.squash / 2);
     this.cargo.rotation.z = motion.cargoTilt;
+    this.cargo.position.y = this.bedHeight + motion.cargoHop;
   }
 
   setRoofMascot(keeper: KeeperId | null): void {
     this.mascot.set(keeper);
+  }
+
+  cheer(): void {
+    this.mascot.cheer();
   }
 
   animate(dt: number): void {
@@ -91,7 +102,7 @@ export class TruckView implements VehicleView {
     products.slice(0, CARGO_SLOTS.length).forEach((productId, i) => {
       const item = createProductMesh(productId, this.models);
       const [x, z] = CARGO_SLOTS[i]!;
-      item.position.set(x * this.halfWidth, 0, z * this.halfLength);
+      placeLoosely(item, i, productId, x, z, this.halfWidth, this.halfLength);
       this.cargo.add(item);
     });
   }

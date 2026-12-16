@@ -1,6 +1,6 @@
 /**
  * Graphics quality profiles (GDD §19.4). Plain data: automatic selection comes in phase 8,
- * after measurements on Raspberry Pi. Manual choice: `?quality=low|standard|high`.
+ * after measurements on an ordinary laptop. Manual choice: `?quality=low|standard|high`.
  */
 export interface QualityProfile {
   readonly maxPixelRatio: number;

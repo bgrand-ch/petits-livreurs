@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, type Vector3 } from 'three';
 import { KEEPER_MODELS } from '../config/models';
 import type { KeeperId } from '../game/catalog/catalog';
 import { CreatureView } from './CreatureView';
@@ -12,21 +12,25 @@ const FACE_CAMERA = Math.PI;
 /**
  * The character of the sticker chosen in the journal, as a little plush riding on the vehicle
  * roof (decorative reward, GDD §15.3; user choice 15/12/2026, more fun than a flat sticker).
- * It only breathes slowly: a micro-animation that never catches the eye.
+ * It breathes slowly, and hops for joy at the delivery or with a start on a bump (user request:
+ * a companion that reacts).
  */
 export class RoofMascot {
   readonly root = new Group();
   private creature: CreatureView | null = null;
   private keeper: KeeperId | null = null;
 
-  /** `roofTop`: height of the roof surface in the parent's space. */
+  /**
+   * `spot`: middle of the roof, on its surface, in the vehicle model's own space; `parentScale`: that
+   * model's scale, undone here so the mascot keeps its real size.
+   */
   constructor(
     private readonly models: ModelSource,
-    x: number,
-    roofTop: number,
-    z: number,
+    spot: Vector3,
+    parentScale: number,
   ) {
-    this.root.position.set(x, roofTop, z);
+    this.root.position.copy(spot);
+    this.root.scale.setScalar(1 / parentScale);
   }
 
   /** Puts the character of `keeper` on the roof, or nobody. */
@@ -41,6 +45,11 @@ export class RoofMascot {
     this.creature.root.scale.setScalar(MASCOT_HEIGHT / spec.size);
     this.creature.root.rotation.y = FACE_CAMERA;
     this.root.add(this.creature.root);
+  }
+
+  /** A little happy hop (delivery done, or a bump on the road): it lives the ride with the child. */
+  cheer(): void {
+    this.creature?.wave();
   }
 
   update(dt: number): void {

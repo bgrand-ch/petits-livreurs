@@ -21,15 +21,18 @@ type PlayState = Exclude<GameStateId, 'PAUSED'>;
 
 export const TRANSITIONS: Readonly<Record<PlayState, readonly PlayState[]>> = {
   BOOT: ['MISSION_MAP'],
-  MISSION_MAP: ['LEVEL_SELECT', 'JOURNAL'],
+  // DRIVING: the training sets off straight from the menu.
+  MISSION_MAP: ['LEVEL_SELECT', 'JOURNAL', 'DRIVING'],
   LEVEL_SELECT: ['ORDER_PRESENTATION', 'MISSION_MAP'],
   JOURNAL: ['MISSION_MAP'],
   ORDER_PRESENTATION: ['LOADING', 'MISSION_MAP'],
   LOADING: ['DRIVING'],
-  DRIVING: ['ROUTE_DECISION', 'ARRIVAL'],
-  ROUTE_DECISION: ['DRIVING'],
+  // MISSION_MAP: the training ends while driving ("you are ready!"), back to the menu.
+  DRIVING: ['ROUTE_DECISION', 'ARRIVAL', 'MISSION_MAP'],
+  ROUTE_DECISION: ['DRIVING', 'MISSION_MAP'],
   ARRIVAL: ['DELIVERY'],
-  DELIVERY: ['MISSION_COMPLETE'],
+  // DRIVING: a tour's first client is served, on to the second one.
+  DELIVERY: ['MISSION_COMPLETE', 'DRIVING'],
   MISSION_COMPLETE: ['ORDER_PRESENTATION', 'MISSION_MAP'],
 };
 
@@ -71,6 +74,13 @@ export class GameState {
     if (!this.pausedFrom) return;
     this.state = this.pausedFrom;
     this.pausedFrom = null;
+  }
+
+  /** From the pause, back to the village menu (the child chose "home"). */
+  quitToMap(): void {
+    if (!this.isPaused) return;
+    this.pausedFrom = null;
+    this.state = 'MISSION_MAP';
   }
 
   togglePause(): void {

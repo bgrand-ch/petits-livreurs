@@ -1,5 +1,5 @@
 /*
- * Les Petits Livreurs — UI styles.
+ * Petits Livreurs — UI styles.
  * Calm, pastel, readable from 3 m on a TV (GDD §21, §31): icons sized in viewport height,
  * soft fades (≥ 400 ms), hint pulses with a period ≥ 2 s, no flashing, no fast motion.
  */
@@ -9,14 +9,26 @@
   --accent: #7fb3d9;
   --success: #8fcf9a;
   --sky: #cfe8f3; /* PALETTE.sky */
+  --sign-board: #fdfaf3; /* PALETTE.signBoard */
+  --sign-post: #b08968; /* PALETTE.signPost */
+  --panel: #f3ecdd; /* a whole menu: opaque, a little darker than its tiles */
   --paper: #ffffff; /* stickers and speech bubble */
   --line: #e6dccb; /* soft borders and empty slots */
+  /* A toy key: a darker cream edge underneath, then the soft shadow. */
+  --tile-edge: #e2d5bd;
+  --tile-edge-shadow: 0 0.9vh 0 var(--tile-edge), 0 1.6vh 2.6vh rgba(74, 74, 90, 0.16);
   /* Celebration colours: the vehicle pastels of PALETTE.vehicleColours */
   --star: #f7d26a;
   --pink: #f6a9c0;
   --coral: #f28c6f;
   --shadow: 0 1.2vh 3vh rgba(74, 74, 90, 0.18);
   --radius: 4vh;
+  /* The spacing scale: every gap and padding uses one of these (0.5 vh only inside a sign). */
+  --space-1: 1vh;
+  --space-2: 2vh;
+  --space-3: 3vh;
+  --space-4: 4vh;
+  --space-6: 6vh;
   --fade: 450ms;
   font-family: system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   color: var(--ink);
@@ -59,7 +71,7 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4vh;
+  gap: var(--space-4);
   opacity: 0;
   visibility: hidden;
   transition:
@@ -73,31 +85,75 @@ body,
   transition: opacity var(--fade) ease;
 }
 
-.card {
-  background: var(--bg);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 3vh;
+.tile,
+.info,
+.panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2vh;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+}
+
+/*
+ * Three families, never mixed (user feedback: a child must see what can be chosen):
+ * - TILE: something to choose. A chunky toy key with a darker edge underneath; the selected one
+ *   rises, gets the blue ring and a bouncing arrow above it ("you are here"), and a small A when
+ *   A takes it.
+ * - INFO: something to look at. Translucent, flat, no edge, no shadow: it never looks pressable.
+ * - PANEL: the soft background of a whole menu, behind its tiles.
+ */
+.tile {
+  position: relative;
+  background: var(--bg);
+  box-shadow: var(--tile-edge-shadow);
   border: 0.8vh solid transparent;
   transition:
     transform 400ms ease,
     border-color 400ms ease;
 }
-
-.card.selected {
+.tile.selected {
   border-color: var(--accent);
   transform: translateY(-1vh) scale(1.04);
 }
-
+/* Every menu is redrawn when the selection moves: the newly selected tile rises into place
+   (400 ms) instead of appearing lifted at once (user feedback). A tile that pulses, hops or
+   wiggles keeps its own animation. */
+.tile.selected:not(.pulse):not(.hop):not(.wiggle) {
+  animation: tile-rise 400ms ease;
+}
+@keyframes tile-rise {
+  from {
+    transform: none;
+  }
+}
+/* The confirm key (A, space bar…) in the corner of the selected tile; set by Ui.ts for the device. */
+.tile.press-a.selected::after {
+  content: '';
+  position: absolute;
+  /* 1 vh out of the visible edge, like .close-key: the offset starts inside the 0.8 vh ring. */
+  right: -1.8vh;
+  bottom: -1.8vh;
+  width: 8vh;
+  height: 5vh;
+  background: var(--confirm-key) right bottom / contain no-repeat;
+}
+.info {
+  gap: 0.5vh;
+  padding: var(--space-1) var(--space-2);
+  background: rgba(253, 250, 243, 0.72);
+  box-shadow: none;
+}
+.panel {
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
 .row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2vh;
+  gap: var(--space-2);
 }
 
 .icon {
@@ -125,12 +181,27 @@ body,
   height: 26vh;
   width: 26vh;
 }
-/* The pack's button letter is cut out: a white disc behind it keeps it readable everywhere. */
-.icon.button {
-  height: 11vh;
-  width: 11vh;
-  background: var(--bg);
-  border-radius: 50%;
+/*
+ * A key to press: in relief, every key of the same height (the space bar is wider, not smaller).
+ * Its picture has no empty margin, so the gaps around it are the real ones.
+ */
+.icon.key {
+  width: auto;
+  transition:
+    translate 120ms ease-out,
+    scale 120ms ease-out;
+}
+/* Held: the key goes down under the finger, the link between the hand and the screen. */
+.held-a .key-a,
+.held-b .key-b,
+.held-y .key-y,
+.held-start .key-start,
+.held-up .key-up,
+.held-down .key-down,
+.held-left .key-left,
+.held-right .key-right {
+  translate: 0 4%;
+  scale: 0.92;
 }
 .icon.star {
   height: 7vh;
@@ -144,29 +215,34 @@ body,
   letter-spacing: 0.02em;
   color: var(--ink);
   background: var(--bg);
-  padding: 1.5vh 5vh;
+  padding: var(--space-2) var(--space-4);
   border-radius: 99vh;
   box-shadow: var(--shadow);
 }
 
 .choices {
   display: flex;
-  gap: 6vh;
+  gap: var(--space-4);
   align-items: center;
 }
 
 .choice {
   display: flex;
   align-items: center;
-  gap: 1.5vh;
+  gap: var(--space-2);
   background: var(--bg);
   border-radius: 99vh;
-  padding: 1.5vh 3vh 1.5vh 1.5vh;
+  padding: var(--space-2) var(--space-3);
   box-shadow: var(--shadow);
 }
 /* A prompt without a picture: a round pill. */
+/* What the key does: flat and dark, a little smaller than the key. */
+.choice .icon.ink {
+  height: 8vh;
+  width: 8vh;
+}
 .choice.solo {
-  padding: 1.5vh;
+  padding: var(--space-2);
 }
 
 /* ---- Mission map --------------------------------------------------------------------------- */
@@ -177,30 +253,35 @@ body,
 .carousel {
   display: flex;
   align-items: center;
-  gap: 5vh;
+  gap: var(--space-4);
 }
 .carousel-card {
   flex-direction: column;
-  gap: 2vh;
-  padding: 3vh 6vh;
-  min-width: 40vh;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  /* Every card of the carousel has the same size, whatever it shows (user feedback). */
+  box-sizing: border-box;
+  width: 52vh;
+  height: 46vh;
 }
 .carousel-arrow {
-  /* A round cream backing like every other UI element: the arrow never floats over the scene. */
   display: flex;
-  padding: 2vh;
-  border-radius: 50%;
-  background: var(--bg);
-  box-shadow: var(--shadow);
   opacity: 1;
   transition: opacity 400ms ease;
 }
 .carousel-arrow.hidden {
   opacity: 0;
 }
+/* On their own soft pill: they stay readable whatever the scenery behind. */
 .carousel-dots {
   display: flex;
-  gap: 1.5vh;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 99vh;
+  background: rgba(253, 250, 243, 0.78);
+}
+.carousel-dots:empty {
+  visibility: hidden;
 }
 .carousel-dots .dot {
   width: 1.6vh;
@@ -211,6 +292,117 @@ body,
 }
 .carousel-dots .dot.current {
   background: var(--accent);
+  scale: 1.35;
+  animation: dot-grow 450ms ease-out;
+}
+@keyframes dot-grow {
+  from { scale: 1; }
+}
+
+/* ---- Credits (for the parents) -------------------------------------------------------------- */
+
+/* Small and quiet on purpose: it is read by an adult and must not call the child. */
+.parent-marks {
+  position: absolute;
+  left: 2.5vh;
+  bottom: 2.5vh;
+  display: flex;
+  gap: var(--space-2);
+}
+/* Side information in a corner of the screen (credits, pause, gamepad hint): one look, no shadow. */
+.corner-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 99vh;
+  background: rgba(253, 250, 243, 0.78);
+  font-size: 2.4vh;
+}
+/* The key that closes a window, in its corner, like the confirm key of a selected tile. */
+.close-key {
+  position: absolute;
+  right: -1vh;
+  bottom: -1vh;
+}
+.credits-panel {
+  position: relative;
+  max-width: min(120vh, 90vw);
+  max-height: 80vh;
+  padding: var(--space-4);
+  background: var(--bg);
+  font-size: 2.6vh;
+  line-height: 1.45;
+}
+.credits-panel dl,
+.credits-panel dd {
+  margin: 0;
+}
+.credits-panel dt {
+  font-weight: 700;
+}
+.credits-panel dd + dt {
+  margin-top: 2.4vh;
+}
+
+/* ---- Training ------------------------------------------------------------------------------- */
+
+/* The gesture asked right now, at the top (the road stays free below), and a dot per step. */
+.training {
+  justify-content: flex-start;
+  padding-top: 5vh;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+/* The end of the training: centred star card on a soft veil, like the end of a mission. */
+.training.training-end {
+  justify-content: center;
+  padding-top: 0;
+  gap: var(--space-4);
+  background: rgba(253, 250, 243, 0.3);
+}
+.training-prompt {
+  min-width: 24vh;
+  min-height: 20vh;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+/* Fork step: two little road-sign boards side by side, each on its short brown post (user sketch):
+   flat, so the card is no taller than the other prompts (the big A: 16 vh of content). */
+.mini-sign {
+  display: flex;
+  gap: var(--space-3);
+  padding: 0 var(--space-1);
+}
+.sign-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* Evokes a board of the road sign (not a copy, user feedback: the child links the two): a cream
+   rectangle framed with the post's brown wood, and its arrow. */
+.sign-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 15vh;
+  height: 9.5vh;
+  border: 0.9vh solid var(--sign-post);
+  border-radius: 1.2vh;
+  background: var(--sign-board);
+}
+.sign-board .icon {
+  width: 6vh;
+  height: 6vh;
+}
+.sign-post {
+  width: 2.4vh;
+  height: 2.4vh;
+  background: var(--sign-post);
+}
+.carousel-dots .dot.done {
+  background: var(--success);
 }
 
 /* ---- Order ---------------------------------------------------------------------------------- */
@@ -218,17 +410,27 @@ body,
 .order {
   background: rgba(253, 250, 243, 0.35);
 }
+.order-cards {
+  display: flex;
+  gap: var(--space-4);
+}
 .order-card {
-  gap: 4vh;
-  padding: 4vh 6vh;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+}
+/* A tour: two clients side by side, each with what they asked for. */
+.order-card.tour {
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
 }
 .bubble {
   position: relative;
   display: flex;
-  gap: 2vh;
+  gap: var(--space-2);
   background: var(--paper);
   border-radius: var(--radius);
-  padding: 3vh;
+  padding: var(--space-3);
   border: 0.6vh solid var(--line);
 }
 
@@ -236,8 +438,8 @@ body,
 
 .loading {
   flex-direction: row;
-  gap: 4vh;
-  padding: 6vh;
+  gap: var(--space-4);
+  padding: var(--space-6);
   background: rgba(253, 250, 243, 0.45);
 }
 .column {
@@ -245,39 +447,69 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2vh;
+  gap: var(--space-2);
 }
-.order-column {
-  padding: 3vh;
-}
+/* An order slot: still to load, the picture stays in colour, softened, in a dashed circle (a child
+   must still recognise it); loaded, it shows full on a white disc, like a sticker. */
 .slot {
-  opacity: 0.25;
-  filter: grayscale(1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12vh;
+  width: 12vh;
+  border-radius: 50%;
+  border: 0.5vh dashed var(--line);
   transition:
-    opacity 500ms ease,
-    filter 500ms ease;
+    background 500ms ease,
+    border-color 500ms ease;
+}
+.slot .icon {
+  opacity: 0.55;
+  transition: opacity 500ms ease;
 }
 .slot.filled {
+  background: var(--paper);
+  border: 0.5vh solid var(--paper);
+  box-shadow: var(--shadow);
+}
+.slot.filled .icon {
   opacity: 1;
-  filter: none;
 }
 .shelf {
   display: flex;
-  gap: 3vh;
+  gap: var(--space-3);
   align-items: center;
 }
 .truck-column {
-  padding: 3vh;
+  padding: var(--space-2) var(--space-3);
   min-width: 30vh;
+  gap: 0;
 }
-/* Cargo above the vehicle: a fixed grid of 3 per row, 2 rows at most (6 goods), sized from the
-   start so the card never grows while loading (user feedback). */
+/* The vehicle stands on a little strip of road inside its card (never floating in the scene). */
+.truck-column .vehicle {
+  margin-top: 1vh;
+}
+.vehicle-ground {
+  height: 1.6vh;
+  width: 100%;
+  border-radius: 0.8vh;
+  background: var(--line);
+}
+/* Cargo above the vehicle: up to 3 per row, 2 rows at most (6 goods), centred (no rigid left
+   alignment when there are few), in a space sized from the start so the card never grows. */
 .cargo {
-  display: grid;
-  grid-template-columns: repeat(3, 7vh);
-  grid-template-rows: repeat(2, 7vh);
-  gap: 1vh;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  align-content: center;
+  gap: var(--space-1);
+  width: calc(3 * 7vh + 2 * 1vh);
+  height: calc(2 * 7vh + 1vh);
+  /* The truck bed: a dashed space waiting for the goods, so the card reads "fill me". */
+  padding: var(--space-1);
+  border: 0.5vh dashed var(--line);
+  border-radius: 2vh;
+  box-sizing: content-box;
 }
 .truck-column {
   position: relative;
@@ -304,6 +536,23 @@ body,
 }
 .cargo .icon.arriving {
   opacity: 0;
+}
+/* A tour: the cargo bed split in two halves, one per client (a soft line between them). */
+.cargo.tour {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.cargo-half {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: var(--space-1);
+  flex: 1;
+  height: 100%;
+}
+.cargo-half + .cargo-half {
+  border-left: 0.5vh dashed var(--line);
 }
 /* Fully loaded: the vehicle gives a little happy hop, a few soft confetti fall around it. */
 .truck-column.ready .vehicle {
@@ -347,18 +596,6 @@ body,
   justify-content: flex-end;
   padding-bottom: 6vh;
 }
-/*
- * Information badge (design system): what the child should know, never something to press.
- * Translucent cream, no shadow, no border; pictures of one height on one line.
- */
-.info {
-  display: flex;
-  align-items: center;
-  gap: 0.5vh;
-  padding: 1vh 2vh;
-  background: rgba(253, 250, 243, 0.72);
-  border-radius: var(--radius);
-}
 .info .icon.link {
   height: 6vh;
   width: 6vh;
@@ -368,15 +605,22 @@ body,
   top: 3vh;
   left: 3vh;
 }
+/* A tour: each letter stays with its own picture, the two clients stand apart. */
+.destination .sign-face + .sign-face {
+  margin-left: var(--space-3);
+}
 .directions {
   display: flex;
-  gap: 6vh;
+  gap: var(--space-4);
 }
 .direction.middle {
   flex-direction: column;
 }
 .direction {
-  padding: 2vh 3vh;
+  /* Every road's card has the same width, whatever it shows (picture, letter, arrow up). */
+  box-sizing: border-box;
+  width: 40vh; /* arrow, letter and picture side by side; three cards still fit a 4:3 screen */
+  padding: var(--space-2);
 }
 
 /* ---- Completion ---------------------------------------------------------------------------- */
@@ -385,8 +629,8 @@ body,
   background: rgba(253, 250, 243, 0.3);
 }
 .celebrate {
-  gap: 5vh;
-  padding: 4vh 8vh;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
 }
 .star-pop {
   animation: star-pop 900ms ease-out both;
@@ -400,46 +644,30 @@ body,
 .pause {
   background: rgba(74, 74, 90, 0.35);
 }
-.gamepad-hint {
-  inset: auto 3vh 3vh auto;
-  flex-direction: row;
-  gap: 1.5vh;
-  padding: 1vh 2.5vh;
-  background: var(--bg);
-  border-radius: 99vh;
-  box-shadow: var(--shadow);
+/* A light pause mark (never a heavy black block), then the mission being played. */
+.pause .icon.pause-mark {
+  height: 8vh;
+  width: 8vh;
+  filter: brightness(0) invert(1);
+  opacity: 0.9;
 }
-.gamepad-hint .icon {
-  height: 6vh;
-  width: 6vh;
+.pause-mission {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
-.gamepad-hint .icon.small {
-  height: 4.5vh;
-  width: 4.5vh;
-}
-/* "Gamepad / keyboard" in pictures, on a pill (corner hint and pause screen). */
-.input-choice {
+.pause-order {
   display: flex;
-  align-items: center;
-  gap: 1.5vh;
-  padding: 1.5vh 3vh;
-  background: var(--bg);
-  border-radius: 99vh;
-  box-shadow: var(--shadow);
+  gap: var(--space-2);
+}
+.gamepad-hint {
+  inset: auto 2.5vh 2.5vh auto;
+  flex-direction: row;
 }
 .separator {
-  font-size: 5vh;
+  font-size: 3vh;
   font-weight: 300;
   color: var(--ink);
   opacity: 0.5;
-}
-.keys {
-  display: flex;
-  gap: 0.3vh;
-}
-/* Pack pictograms drawn solid dark (white ones darkened): never see-through, always readable. */
-.icon.ink {
-  filter: brightness(0);
 }
 .error {
   background: var(--bg);
@@ -463,22 +691,20 @@ body,
   0%,
   100% {
     transform: scale(1);
-    box-shadow: var(--shadow);
+    box-shadow: var(--tile-edge-shadow);
   }
   50% {
     transform: scale(1.07);
-    box-shadow: 0 0 0 1.2vh rgba(255, 226, 140, 0.65);
+    box-shadow: var(--tile-edge-shadow), 0 0 0 1.2vh rgba(255, 226, 140, 0.65);
   }
 }
+/* The one "it counts" hop of the whole UI (a product taken, a colour chosen, the music switched):
+   the individual translate/scale properties add to an element's own transform (a selected tile
+   stays lifted), so any element can hop. */
 @keyframes hop {
-  0% {
-    transform: translateY(-1vh) scale(1.04);
-  }
   40% {
-    transform: translateY(-4vh) scale(1.08);
-  }
-  100% {
-    transform: translateY(-1vh) scale(1.04);
+    translate: 0 -3vh;
+    scale: 1.04;
   }
 }
 @keyframes wiggle {
@@ -520,6 +746,9 @@ body,
   .wiggle,
   .star-pop,
   .appear,
+  .tile.selected::before,
+  .tile.selected,
+  .carousel-dots .dot,
   .confetti span {
     animation: none;
   }
@@ -539,26 +768,38 @@ body,
 }
 .level-cards {
   display: flex;
-  gap: 5vh;
+  gap: var(--space-4);
+}
+/* More levels open (the ladder grows): smaller gaps so up to six cards fit in one row. */
+.level-cards.many {
+  gap: var(--space-2);
 }
 .level-card {
   flex-direction: column;
 }
 
-/* ---- Order at level 3: a digit next to one picture ------------------------------------------ */
+/* ---- Order from level 3: dice dots, then a digit, next to one picture -------------------------- */
 
 .order-line {
   display: flex;
   align-items: center;
-  gap: 1vh;
+  gap: var(--space-1);
 }
 
-/* ---- Sign faces: at level 3 a letter with its picture beside it, never overlapping it -------- */
+/* ---- Sign faces: from level 5 a letter with its picture beside it, never overlapping it ------ */
 
 .sign-face {
   display: inline-flex;
   align-items: center;
   gap: 0.5vh;
+}
+/* A letter is narrower than its square picture: without the empty sides, its companion stands close. */
+.sign-face .icon.letter {
+  width: 7.5vh;
+  object-fit: cover;
+}
+.sign-face .icon.big.letter {
+  width: 12vh;
 }
 .sign-face .icon.companion {
   height: 6vh;
@@ -567,6 +808,15 @@ body,
 .sign-face .icon.companion.big-companion {
   height: 9vh;
   width: 9vh;
+}
+/* A well-known letter: its picture is only a small helper now. */
+.sign-face .icon.companion.small-companion {
+  height: 4.5vh;
+  width: 4.5vh;
+}
+.sign-face .icon.companion.big-companion.small-companion {
+  height: 6.5vh;
+  width: 6.5vh;
 }
 
 /* ---- Stickers and journal ------------------------------------------------------------------- */
@@ -599,64 +849,12 @@ body,
 .rewards {
   display: flex;
   align-items: center;
-  gap: 2vh;
+  gap: var(--space-2);
 }
 .journal {
   background: rgba(253, 250, 243, 0.45);
 }
-.journal-page {
-  flex-direction: column;
-  gap: 3vh;
-  padding: 3vh 5vh;
-}
-.stickers,
-.swatches,
-.garage-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 2vh;
-}
-.swatch {
-  border-radius: 50%;
-  border: 0.6vh solid transparent;
-  transition:
-    transform 400ms ease,
-    border-color 400ms ease;
-}
-.swatch.selected {
-  border-color: var(--accent);
-  transform: scale(1.15);
-}
-/* The row the arrows act on: a soft background, its arrows visible. */
-.garage-row {
-  padding: 1.5vh 2vh;
-  border-radius: 3vh;
-  transition: background 400ms ease;
-}
-.garage-row > .icon.tiny {
-  opacity: 0;
-  transition: opacity 400ms ease;
-}
-.garage-row.focus {
-  background: rgba(124, 179, 217, 0.18);
-}
-.garage-row.focus > .icon.tiny {
-  opacity: 1;
-}
-.sticker.selected {
-  border-color: var(--accent);
-  transform: scale(1.1);
-}
-.sticker.none .icon {
-  height: 8vh;
-  width: 8vh;
-}
-/* Truck preview with its roof sticker, above the cab. */
-.preview {
-  position: relative;
-}
+/* The roof mascot drawn on the vehicle preview (garage). */
 .roof-sticker {
   position: absolute;
   top: -1.5vh;
@@ -673,4 +871,150 @@ body,
 .roof-sticker .icon {
   height: 5vh;
   width: 5vh;
+}
+
+/* ---- Garage: tabs on the left (↑ ↓), the big vehicle and one row of choices on the right (← →) ---- */
+
+.garage {
+  /* One size for every tab: switching tabs never resizes the card (user feedback). */
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  width: min(92vw, 120vh);
+  height: min(78vh, 66vh);
+}
+/* ↑ ↓ beside the tabs: they change tab. */
+.garage-tab-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-right: -3vh; /* close to the tabs they move (the panel's gap is 4 vh) */
+}
+.garage-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.garage-tab {
+  height: 13vh;
+  width: 13vh;
+  padding: 0;
+}
+.garage-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* One height for every tab, so the row of choices never moves. */
+.garage-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36vh;
+}
+.garage-preview > .icon.portrait {
+  height: 36vh;
+  width: 36vh;
+}
+.garage-preview .roof-sticker {
+  top: 0;
+  right: 8.5vh;
+  height: 11vh;
+  width: 11vh;
+}
+.garage-preview .roof-sticker .icon {
+  height: 9vh;
+  width: 9vh;
+}
+/* An arrow with nothing on its side keeps its place: the row never shifts. */
+.garage .icon.unseen {
+  visibility: hidden;
+}
+.garage-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.garage-choices {
+  /* One row of up to six (a strip that scrolls with the selection), as wide as its choices, so
+     the ← → keys always stand right beside them. */
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(11vh + 6vh);
+}
+
+.choice-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 11vh;
+  width: 11vh;
+  padding: 0;
+  border-radius: 50%;
+}
+.choice-dot .icon {
+  height: 9vh;
+  width: 9vh;
+}
+.choice-dot.more {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+/* ---- Loading: the keeper's order (to look at, ticked), the shelf of tiles, the vehicle ------- */
+
+.order-bubble {
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.order-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* A tour: each client's list under its portrait, the two lists side by side. */
+.order-bubble.tour {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.order-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.slot {
+  position: relative;
+}
+.slot .icon.check {
+  position: absolute;
+  right: -1.2vh;
+  bottom: -1.2vh;
+  height: 5vh;
+  width: 5vh;
+  opacity: 1;
+}
+.shelf-column {
+  gap: 0;
+}
+/* The wooden plank the products stand on. */
+.shelf-plank {
+  height: 2.4vh;
+  width: 100%;
+  margin-top: 1.4vh;
+  border-radius: 1vh;
+  background: #d9b98f;
+  box-shadow: 0 0.8vh 0 #c49a6c;
 }

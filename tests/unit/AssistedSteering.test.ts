@@ -64,12 +64,21 @@ describe('assisted driving', () => {
     }
   });
 
-  it('brakes gently to a stop and resumes cruising when released', () => {
+  it('slows gradually to a walking pace with B, never stops, keeps the speed a while, then returns to the standard one', () => {
     const cruising = run(5, idle).at(-1)!;
-    const braked = run(5, { ...idle, brake: true }, cruising).at(-1)!;
-    expect(braked.speed).toBe(0);
-    const resumed = run(5, idle, braked).at(-1)!;
-    expect(resumed.speed).toBeCloseTo(DRIVING.cruiseSpeed, 5);
+    expect(cruising.speed).toBeCloseTo(DRIVING.cruiseSpeed, 5);
+    const halfway = run(0.5, { ...idle, brake: true }, cruising).at(-1)!;
+    expect(halfway.speed).toBeLessThan(DRIVING.cruiseSpeed);
+    expect(halfway.speed).toBeGreaterThan(DRIVING.minSpeed); // gradual, not all or nothing
+    const slow = run(5, { ...idle, brake: true }, cruising).at(-1)!;
+    expect(slow.speed).toBeCloseTo(DRIVING.minSpeed, 5);
+    // Kept for a few seconds after the button is released…
+    expect(run(DRIVING.speedReturnDelay - 0.5, idle, slow).at(-1)!.speed).toBeCloseTo(DRIVING.minSpeed, 5);
+    // …then it glides back to the standard speed (an accidental press never frustrates).
+    expect(run(DRIVING.speedReturnDelay + 8, idle, slow).at(-1)!.speed).toBeCloseTo(DRIVING.cruiseSpeed, 5);
+    const faster = run(1, { ...idle, accelerate: true }, slow).at(-1)!;
+    expect(faster.chosenSpeed).toBeGreaterThan(DRIVING.minSpeed);
+    expect(faster.chosenSpeed).toBeLessThan(DRIVING.maxSpeed); // one second does not reach the top
   });
 
   it('ramps up to top speed in at least 1.5 s (GDD §31)', () => {
@@ -123,7 +132,8 @@ describe('assisted driving', () => {
 
   it('does not slide sideways while stopped', () => {
     const stopped = { ...initialDrive(), lane: DRIVING.maxLateral };
-    expect(run(5, { ...idle, brake: true }, stopped).at(-1)!.lateral).toBe(0);
+    // Held at an assisted stop (fork, arrival): no speed, so no sideways slide.
+    expect(run(5, { ...idle, stopAt: 0 }, stopped).at(-1)!.lateral).toBe(0);
   });
 
   it('assisted stop halts exactly at the stop point and stays there', () => {

@@ -1,9 +1,9 @@
 /**
- * Virtual gamepad shared by every input source (gamepads, fallback keyboard).
- * A button's meaning depends on the game context (A = accelerate while driving, confirm in a menu),
+ * Virtual gamepad shared by every input source (gamepads, keyboard).
+ * A button's meaning depends on the game context (A = honk on the road, confirm in a menu; the arrows drive),
  * as specified in GDD §9.3.
  */
-export const BUTTONS = ['a', 'b', 'x', 'y', 'start', 'up', 'down', 'left', 'right'] as const;
+export const BUTTONS = ['a', 'b', 'y', 'start', 'up', 'down', 'left', 'right'] as const;
 
 export type Button = (typeof BUTTONS)[number];
 
@@ -32,7 +32,7 @@ export interface InputFrame {
 }
 
 export function emptyButtons(): ButtonStates {
-  return { a: false, b: false, x: false, y: false, start: false, up: false, down: false, left: false, right: false };
+  return { a: false, b: false, y: false, start: false, up: false, down: false, left: false, right: false };
 }
 
 export const NEUTRAL_FRAME: InputFrame = Object.freeze({

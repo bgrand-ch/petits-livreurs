@@ -1,5 +1,6 @@
 import type { VehicleId } from '../config/driving';
-import { AUDIO, EFFECT_FILES, EFFECTS, type EffectId } from '../config/audio';
+import { AUDIO, EFFECT_FILES, EFFECTS, type EffectId, MUSIC } from '../config/audio';
+import { playSound } from './synth';
 
 export type VolumeChannel = keyof typeof AUDIO.volumes;
 
@@ -11,7 +12,7 @@ interface Engine {
 
 /**
  * Web Audio effects with separate voice / effects / music volumes (GDD §14.5, §22).
- * Effects are short soft tones, or Kenney CC0 recordings when listed in EFFECT_FILES; a soft
+ * Effects are made by `synth.ts`, or Kenney CC0 recordings when listed in EFFECT_FILES; a soft
  * engine hum and a little countryside ambience accompany the driving.
  * Browsers only start audio after a user gesture: `unlock()` is called on the first input.
  */
@@ -22,6 +23,9 @@ export class AudioManager {
   private readonly buffers = new Map<EffectId, AudioBuffer>();
   private engine: Engine | null = null;
   private nextBird: number = AUDIO.ambience.birdEvery.min;
+  private musicOn = false;
+  private musicStep = 0;
+  private musicTime = 0;
 
   /** Creates or resumes the audio context. Safe to call repeatedly. */
   unlock(): void {
@@ -58,25 +62,7 @@ export class AudioManager {
       return;
     }
 
-    const def = EFFECTS[effect];
-    const now = context.currentTime;
-    for (const note of def.notes) {
-      const oscillator = context.createOscillator();
-      const envelope = context.createGain();
-      oscillator.type = def.wave;
-      oscillator.frequency.value = note.frequency;
-
-      // Soft attack and release: never a sudden or harsh sound (GDD §14.5).
-      const start = now + note.start;
-      const end = start + note.duration;
-      envelope.gain.setValueAtTime(0, start);
-      envelope.gain.linearRampToValueAtTime(def.gain, start + 0.02);
-      envelope.gain.exponentialRampToValueAtTime(0.001, end);
-
-      oscillator.connect(envelope).connect(output);
-      oscillator.start(start);
-      oscillator.stop(end + 0.05);
-    }
+    playSound(context, output, EFFECTS[effect], context.currentTime);
   }
 
   /**
@@ -104,6 +90,46 @@ export class AudioManager {
       this.nextBird = min + Math.random() * (max - min);
       this.play('bird');
     }
+  }
+
+  /** Turns the optional little tune on or off (it starts from the top when turned on). */
+  setMusic(on: boolean): void {
+    if (on === this.musicOn) return;
+    this.musicOn = on;
+    this.musicStep = 0;
+    this.musicTime = this.context?.currentTime ?? 0;
+  }
+
+  /** Schedules the next notes of the tune, a little ahead (call once per frame). */
+  updateMusic(): void {
+    const context = this.context;
+    const output = this.effectsGain;
+    if (!this.musicOn || !context || !output || context.state !== 'running' || this.volumes.music <= 0) return;
+    const eighth = 60 / MUSIC.tempo / 2;
+    if (this.musicTime < context.currentTime) this.musicTime = context.currentTime;
+    while (this.musicTime < context.currentTime + MUSIC.lookAhead) {
+      const step = this.musicStep % MUSIC.melody.length;
+      const note = MUSIC.melody[step];
+      if (note !== null && note !== undefined) this.tone(context, output, note, this.musicTime, 1);
+      if (step % 4 === 0) this.tone(context, output, MUSIC.bass[(step / 4) % MUSIC.bass.length]!, this.musicTime, 0.8);
+      this.musicStep += 1;
+      this.musicTime += eighth;
+    }
+  }
+
+  /** One soft note of the tune (triangle wave, gentle attack and fade). */
+  private tone(context: AudioContext, output: AudioNode, semitones: number, start: number, level: number): void {
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = MUSIC.root * Math.pow(2, semitones / 12);
+    const peak = MUSIC.gain * level * (this.volumes.music / Math.max(0.01, this.volumes.effects));
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(peak, start + 0.02);
+    envelope.gain.exponentialRampToValueAtTime(0.0005, start + MUSIC.noteLength);
+    oscillator.connect(envelope).connect(output);
+    oscillator.start(start);
+    oscillator.stop(start + MUSIC.noteLength + 0.05);
   }
 
   private running(): AudioContext | null {

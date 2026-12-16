@@ -1,4 +1,4 @@
-import { ANIMAL_MODELS, VEHICLE_PAINT_SWATCHES, KEEPER_MODELS, PRODUCT_MODELS, SHOP_DISPLAY_MODELS, VEHICLE_MODELS, type ModelSpec } from './models';
+import { ANIMAL_MODELS, VEHICLE_PAINT_SWATCHES, KEEPER_MODELS, PRODUCT_MODELS, SHOP_DISPLAY_MODELS, SURPRISE_MODELS, TRAINING_MODEL, VEHICLE_MODELS, type ModelSpec } from './models';
 import { PALETTE } from './palette';
 
 /**
@@ -26,6 +26,9 @@ export const ICON_RENDERS: readonly IconRender[] = [
   ...Object.entries(PRODUCT_MODELS).map(([id, spec]) => ({ path: `products/${id}`, spec, view: FRONT_ABOVE })),
   ...Object.entries(KEEPER_MODELS).map(([id, spec]) => ({ path: `keepers/${id}`, spec, view: PORTRAIT })),
   ...Object.entries(ANIMAL_MODELS).map(([id, spec]) => ({ path: `animals/${id}`, spec, view: PORTRAIT })),
+  { path: 'animals/parrot', spec: SURPRISE_MODELS.parrot, view: PORTRAIT },
+  { path: 'animals/fish', spec: SURPRISE_MODELS.fish, view: PORTRAIT },
+  { path: 'actions/training', spec: TRAINING_MODEL, view: FRONT_ABOVE },
   ...Object.entries(SHOP_DISPLAY_MODELS).map(([id, spec]) => ({ path: `shops/${id}`, spec, view: FRONT_ABOVE })),
   ...PALETTE.vehicleColours.flatMap((_, colour) => [
     { path: `vehicles/truck-${colour}`, spec: VEHICLE_MODELS.truck, view: THREE_QUARTER, paint: { colour, swatches: VEHICLE_PAINT_SWATCHES.truck } },

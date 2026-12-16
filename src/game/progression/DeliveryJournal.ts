@@ -1,5 +1,7 @@
 import { DEFAULT_LEVEL, isLevelId, type LevelId } from '../../config/levels';
-import { PRODUCT_IDS, type ProductId } from '../catalog/catalog';
+import type { VehicleId } from '../../config/driving';
+import { PRODUCT_IDS, SHOP_IDS, type ProductId, type ShopId } from '../catalog/catalog';
+import { FRIEND_IDS, isFriendId, type FriendId } from './friends';
 
 /**
  * Local delivery journal (GDD §15.4, §23): stars per mission, products delivered, the vehicle
@@ -20,6 +22,16 @@ interface JournalData {
   readonly level: LevelId;
   /** Sticker stuck on the vehicle roof (sticker id), or none. Added later in version 2: optional. */
   readonly roofSticker?: string | null;
+  /** Friends met on the road (album). Added later in version 2: optional. */
+  readonly friends?: readonly FriendId[];
+  /** The optional little tune, on or off (off by default). Added later in version 2: optional. */
+  readonly music?: boolean;
+  /** The training was done once: the missions are open. Added later in version 2: optional. */
+  readonly trained?: boolean;
+  /** Missions won per vehicle and level (`truck:4`): the next levels open. Added later: optional. */
+  readonly wins?: Readonly<Record<string, number>>;
+  /** Times each shop's letter was followed to the shop (level 5+). Added later: optional. */
+  readonly letters?: Readonly<Partial<Record<ShopId, number>>>;
 }
 
 const EMPTY: JournalData = { version: SCHEMA_VERSION, stars: {}, delivered: {}, colour: 0, level: DEFAULT_LEVEL, roofSticker: null };
@@ -84,6 +96,29 @@ export class DeliveryJournal {
     this.save({ ...this.data, stars: { ...this.data.stars, [missionId]: this.starsFor(missionId) + 1 }, delivered });
   }
 
+  /** Missions won with this vehicle at this level (the level ladder, `learning.ts`). */
+  winsAt(vehicle: VehicleId, level: LevelId): number {
+    return this.data.wins?.[`${vehicle}:${level}`] ?? 0;
+  }
+
+  recordWin(vehicle: VehicleId, level: LevelId): void {
+    const key = `${vehicle}:${level}`;
+    this.save({ ...this.data, wins: { ...this.data.wins, [key]: this.winsAt(vehicle, level) + 1 } });
+  }
+
+  /** Times this shop's letter was followed to the shop. */
+  letterFollowed(shop: ShopId): number {
+    return this.data.letters?.[shop] ?? 0;
+  }
+
+  /** The child followed these shops' letters to the shops (a delivery at a letter level). */
+  followLetters(shops: readonly ShopId[]): void {
+    if (shops.length === 0) return;
+    const letters = { ...this.data.letters };
+    for (const shop of shops) letters[shop] = (letters[shop] ?? 0) + 1;
+    this.save({ ...this.data, letters });
+  }
+
   chooseLevel(level: LevelId): void {
     if (level !== this.data.level) this.save({ ...this.data, level });
   }
@@ -91,6 +126,40 @@ export class DeliveryJournal {
   /** Picks a vehicle colour; ignored unless it has been earned. */
   chooseColour(colour: number): void {
     if (colour !== this.data.colour && this.unlockedColours.includes(colour)) this.save({ ...this.data, colour });
+  }
+
+  /**
+   * True once the training has been done (user request): until then the menu offers only the
+   * training. A journal with stars (saved before the training existed) counts as trained.
+   */
+  get trained(): boolean {
+    return this.data.trained === true || this.totalStars > 0;
+  }
+
+  markTrained(): void {
+    if (this.data.trained !== true) this.save({ ...this.data, trained: true });
+  }
+
+  get music(): boolean {
+    return this.data.music === true;
+  }
+
+  setMusic(on: boolean): void {
+    if (on !== this.music) this.save({ ...this.data, music: on });
+  }
+
+  /** Friends already met, in album order. */
+  get friends(): FriendId[] {
+    const met = this.data.friends ?? [];
+    return FRIEND_IDS.filter((id) => met.includes(id));
+  }
+
+  /** A friend met on the road joins the album (once, for good). True when it is new. */
+  meetFriend(id: FriendId): boolean {
+    const met = this.data.friends ?? [];
+    if (met.includes(id)) return false;
+    this.save({ ...this.data, friends: [...met, id] });
+    return true;
   }
 
   chooseRoofSticker(id: string | null): void {
@@ -132,7 +201,14 @@ function parse(value: unknown): JournalData {
   if (!Number.isInteger(colour) || (colour as number) < 0 || !isLevelId(level)) return EMPTY;
   // An unreadable roof sticker only loses the decoration, never the progress.
   const roofSticker = typeof candidate['roofSticker'] === 'string' ? candidate['roofSticker'] : null;
-  return { version: SCHEMA_VERSION, stars, delivered, colour: colour as number, level, roofSticker };
+  // Unknown friends are skipped: the album keeps what it can read.
+  const friends = Array.isArray(candidate['friends']) ? candidate['friends'].filter(isFriendId) : [];
+  const music = candidate['music'] === true;
+  const trained = candidate['trained'] === true;
+  // Unreadable learning counts only start the ladder again, never lose the stars.
+  const wins = isCountRecord(candidate['wins']) ? candidate['wins'] : {};
+  const letters = isCountRecord(candidate['letters']) ? Object.fromEntries(Object.entries(candidate['letters']).filter(([id]) => (SHOP_IDS as string[]).includes(id))) : {};
+  return { version: SCHEMA_VERSION, stars, delivered, colour: colour as number, level, roofSticker, friends, music, trained, wins, letters };
 }
 
 function isCountRecord(value: unknown): value is Record<string, number> {

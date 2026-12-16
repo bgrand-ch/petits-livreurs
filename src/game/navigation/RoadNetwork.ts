@@ -20,6 +20,13 @@ export type SegmentEnd =
   | { readonly kind: 'junction'; readonly branches: readonly Branch[] }
   | {
       readonly kind: 'destination';
+      /** The shop's picture (a tour has two shops: each stop shows its own). */
+      readonly sign: SymbolId;
+      /**
+       * The road goes on past this shop (first stop of a tour): the shop stands beside the road,
+       * and once delivered the vehicle drives on to the next client.
+       */
+      readonly onward?: string;
       /**
        * Track followed when the vehicle passes the stop instead of halting (train station,
        * GDD §8.4): a gentle extra lap that brings it to the station again. Never a failure.
@@ -28,11 +35,13 @@ export type SegmentEnd =
     };
 
 /** What a truck road is made of (GDD §4.1: varied roads). The train always runs on rails. */
-export type Surface = 'asphalt' | 'dirt' | 'grass';
+/** A real road: tarmac or a dirt road, always clearly apart from the grass (user feedback). */
+export type Surface = 'asphalt' | 'dirt';
 
 /** A bridge over a little stream, or a short tunnel through a hill, between two arc lengths. */
 export interface Landmark {
-  readonly kind: 'bridge' | 'tunnel';
+  /** A bridge over a stream, a tunnel through a hill; on truck roads, a car wash or a level crossing. */
+  readonly kind: 'bridge' | 'tunnel' | 'wash' | 'crossing';
   readonly from: number;
   readonly to: number;
 }
@@ -135,6 +144,6 @@ export function successors(def: SegmentDef): string[] {
     case 'junction':
       return def.end.branches.map((branch) => branch.segment);
     case 'destination':
-      return def.end.passNext ? [def.end.passNext] : [];
+      return [def.end.passNext, def.end.onward].filter((id): id is string => id !== undefined);
   }
 }

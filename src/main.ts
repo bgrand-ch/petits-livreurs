@@ -1,7 +1,7 @@
 import './ui/styles.css';
 import { App } from './app/App';
 import { resolveQuality } from './config/quality';
-import { MISSIONS } from './game/mission/missions';
+import { MISSIONS, TRAINING_MISSIONS } from './game/mission/missions';
 import { allModelSpecs } from './config/models';
 import { ModelLibrary } from './rendering/ModelLibrary';
 import { supportsWebGL2 } from './rendering/Renderer';
@@ -20,6 +20,7 @@ if (!supportsWebGL2()) {
   new App(container, {
     models,
     missions: MISSIONS,
+    training: TRAINING_MISSIONS,
     quality: resolveQuality(params.get('quality')),
     timeScale,
     debug: import.meta.env.DEV,

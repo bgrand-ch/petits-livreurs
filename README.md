@@ -1,7 +1,7 @@
-# Les Petits Livreurs
+# Petits Livreurs
 
 Un jeu de livraison en 3D, doux et éducatif, pour les enfants de 3 à 6 ans. On le joue à la manette, sans savoir lire et sans connexion.
-La vision complète est dans [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md). L'état d'avancement est dans [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+La vision complète est dans [docs/GAME_DESIGN_DOCUMENT.md](docs/GAME_DESIGN_DOCUMENT.md). L'architecture est dans [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md). L'état d'avancement est dans [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Prérequis
 
@@ -22,13 +22,13 @@ Ouvrir ensuite <http://localhost:5173>. Appuyer sur un bouton de la manette pour
 
 | Manette | Action |
 |---|---|
-| Stick gauche ou croix | diriger, choisir un produit ou une route |
-| A | valider, charger, accélérer, livrer |
-| B | freiner, revenir |
-| X | klaxon |
+| Stick gauche ou croix | diriger, accélérer (haut), freiner (bas), choisir |
+| A | valider, charger, klaxonner, livrer |
+| B | revenir |
+| Y | crédits (accueil), musique (pause) |
 | Start | pause et reprise |
 
-Le clavier sert de secours pour le développement : flèches, Espace, Maj, H et Échap.
+Le clavier permet aussi de tout faire : flèches (conduire, choisir), Espace (A), Retour arrière (B), C (crédits, musique) et P (pause). Les touches affichées s'adaptent à l'appareil utilisé : manette Xbox, PlayStation, Nintendo ou clavier.
 
 ## Tests
 
@@ -41,18 +41,20 @@ npm run e2e         # parcours complet avec une manette simulée ; captures dans
 
 Sous Windows, lancer les commandes depuis `C:\…` avec un C majuscule (limite connue de Vitest).
 
-## Sur Raspberry Pi 4 / 5 (sans connexion)
+## Jouer en plein écran, sans connexion
 
-1. Une fois, sur une machine connectée : `npm install`, puis `npm run build`. Copier le dossier du projet sur le Pi.
-2. Sur le Pi : `npm run preview -- --port 4173`.
-3. Lancer Chromium en mode kiosque :
+Le jeu vise un ordinateur standard et un navigateur récent (Chrome, Edge ou Firefox).
+
+1. Une fois, avec une connexion : `npm install`, puis `npm run build`.
+2. Ensuite, hors ligne : `npm run preview -- --port 4173`.
+3. Ouvrir le jeu en mode kiosque, par exemple avec Chrome ou Edge :
 
    ```bash
-   chromium-browser --kiosk --autoplay-policy=no-user-gesture-required http://localhost:4173/?quality=low
+   chrome --kiosk --autoplay-policy=no-user-gesture-required http://localhost:4173/
    ```
 
    `--autoplay-policy` est nécessaire, car un appui sur la manette ne compte pas comme un geste utilisateur pour le son et le plein écran.
-4. Essayer `?quality=standard`. Si l'image reste fluide, garder ce réglage.
+4. Si l'image n'est pas fluide, ajouter `?quality=low` à l'adresse.
 
 ## Mise à jour des dépendances
 
@@ -69,12 +71,23 @@ Ne garder que des versions maintenues. Vérifier les notes de version de Three.j
 
 ## Voix
 
-Les phrases sont écrites dans `src/game/dialogue/lines.ts`. Une voix de synthèse française les lit. Des enregistrements pourront la remplacer à la toute fin du projet (optionnel) : voir [assets/audio/voices/README.md](assets/audio/voices/README.md).
+Les phrases sont écrites dans `src/game/dialogue/lines.ts`. La synthèse vocale du navigateur les lit, avec la voix française la plus naturelle de l'ordinateur. Il n'y a aucun fichier de voix. Sous Windows, **Edge** propose souvent les voix les plus naturelles, avec une connexion Internet ; hors ligne, le jeu prend une voix installée.
 
 ## Modèles, icônes et sons
 
-Les modèles 3D, les boutons de manette et les sons d'interface viennent des packs libres de Kenney (CC0) : voir [assets/models/CREDITS.md](assets/models/CREDITS.md). Les icônes des marchandises, personnages, commerces et véhicules sont rendues depuis les modèles :
+Les modèles 3D, les boutons de manette et les sons d'interface viennent des packs libres de Kenney (CC0) : voir [docs/CREDITS.md](docs/CREDITS.md). Les icônes des marchandises, personnages, commerces et véhicules sont rendues depuis les modèles :
 
 ```bash
 npm run icons      # régénère assets/icons/**/*.png (après un changement dans src/config/icons.ts)
 ```
+
+Les bruits (animaux, klaxon, eau…) sont fabriqués par le jeu, sans fichier. Pour les écouter un par un : `npm run dev`, puis <http://localhost:5173/tools/sounds.html>.
+
+## Licence
+
+**Petits Livreurs est gratuit, pour les enfants, et le reste.** Le code et les contenus propres au projet sont sous licence [PolyForm Noncommercial 1.0.0](LICENSE.md) :
+
+- **Permis** : jouer, copier, partager et modifier, sans but commercial (familles, écoles, associations…), en joignant la licence et sa ligne `Required Notice`.
+- **Interdit** : toute utilisation commerciale, du jeu entier ou d'une partie.
+
+Ce résumé n'a pas de valeur juridique : seul [LICENSE.md](LICENSE.md) fait foi. Les ressources de tiers (Kenney, three.js) gardent leur propre licence : voir [docs/CREDITS.md](docs/CREDITS.md).

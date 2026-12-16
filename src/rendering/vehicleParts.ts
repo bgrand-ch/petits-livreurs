@@ -73,3 +73,27 @@ function isAncestor(ancestor: Object3D, node: Object3D): boolean {
   for (let parent = node.parent; parent; parent = parent.parent) if (parent === ancestor) return true;
   return false;
 }
+
+/**
+ * The middle of a vehicle's roof, measured on the model itself in its own space (user feedback: the
+ * roof mascot stood too far forward and floated over the windscreen). Looks straight down along the
+ * vehicle between `range` (shares of its half length, −1 back to +1 front; it faces +Z) and keeps the
+ * highest stretch of surface: the cab roof. Returns where its middle lies, on its surface.
+ */
+export function roofSpot(object: Object3D, range: readonly [number, number], samples = 48): Vector3 {
+  object.updateWorldMatrix(true, true);
+  const box = new Box3().setFromObject(object).applyMatrix4(object.matrixWorld.clone().invert());
+  const centreZ = (box.min.z + box.max.z) / 2;
+  const half = (box.max.z - box.min.z) / 2;
+  const heights: Array<{ z: number; y: number }> = [];
+  for (let i = 0; i < samples; i++) {
+    const z = centreZ + half * (range[0] + ((range[1] - range[0]) * (i + 0.5)) / samples);
+    heights.push({ z, y: surfaceHeight(object, 0, z, -Infinity) });
+  }
+  const top = Math.max(...heights.map((h) => h.y));
+  // The roof: samples within a small share of the vehicle height of the top (a flat stretch).
+  const tolerance = (box.max.y - box.min.y) * 0.04;
+  const roof = heights.filter((h) => h.y >= top - tolerance);
+  const z = roof.reduce((sum, h) => sum + h.z, 0) / roof.length;
+  return new Vector3(0, top, z);
+}

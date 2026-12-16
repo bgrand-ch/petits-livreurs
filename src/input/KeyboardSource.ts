@@ -1,16 +1,19 @@
 import { KEYBOARD_MAPPING } from '../config/input';
 import { BUTTONS, emptyButtons, type Button, type InputSource, type PadState } from './InputActions';
 
-/** Fallback keyboard (development and tests, GDD §9.1). No essential action depends on it. */
+/** The keyboard, a full way to play beside the gamepads (GDD §9.1). */
 export class KeyboardSource implements InputSource {
   private readonly down = new Set<string>();
   /** Keys pressed since the last read: a tap shorter than one frame is never lost. */
   private readonly tapped = new Set<string>();
   private readonly codeToButton = new Map<string, Button>();
+  private hasInput = false;
 
   private readonly onKeyDown = (event: Event): void => {
-    const code = (event as KeyboardEvent).code;
-    if (!this.codeToButton.has(code)) return;
+    const { code, ctrlKey, metaKey } = event as KeyboardEvent;
+    // Browser shortcuts (Ctrl+P, Ctrl+C…) keep working and never act in the game. Alt is not one of
+    // them: Alt+← would leave the game (previous page), so it counts as the plain arrow.
+    if (ctrlKey || metaKey || !this.codeToButton.has(code)) return;
     event.preventDefault();
     this.down.add(code);
     this.tapped.add(code);
@@ -37,12 +40,18 @@ export class KeyboardSource implements InputSource {
     target.addEventListener('blur', this.onBlur);
   }
 
+  /** A game key was in use at the last read. */
+  get used(): boolean {
+    return this.hasInput;
+  }
+
   read(): PadState {
     const buttons = emptyButtons();
     for (const code of [...this.down, ...this.tapped]) {
       const button = this.codeToButton.get(code);
       if (button) buttons[button] = true;
     }
+    this.hasInput = this.down.size + this.tapped.size > 0;
     this.tapped.clear();
     return { buttons, stickX: 0 };
   }
