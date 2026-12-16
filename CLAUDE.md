@@ -49,6 +49,7 @@ Les détails sont dans le GDD et dans l'architecture (« Système de design de l
 - **Répéter un motif est éducatif** : l'enfant apprend en retrouvant la même touche, la même image, le même geste ou la même phrase d'un écran à l'autre. Réutiliser un motif existant plutôt que d'en inventer un, et ne jamais retirer une répétition au nom de la simplicité sans demander. Exemples : le A sur la carte choisie et dans la pastille « A ▶ » ; l'animal et son autocollant gagné en fin de mission.
 - **Rien ne traverse la route en hauteur**, sauf le tunnel, assez haut : la caméra entrerait dedans et cacherait le véhicule. Poutres et auvents longent la route.
 - **Peu de décorations** : un objet qui n'aide pas à comprendre est en trop.
+- **Une seule animation par appui** dans les menus : seule la case qui vient d'être choisie bouge.
 - **Assez lent pour un enfant** : il doit pouvoir suivre des yeux ce qui bouge. Toute action a son bruitage et, si utile, une petite phrase.
 - **Les packs d'abord** : adapter personnages, produits et décor aux packs Kenney plutôt que de modéliser à la main.
 - **L'âge se règle par le véhicule** : le train pour les plus petits, la camionnette pour les 5-6 ans ; les niveaux ajoutent de la complexité.
@@ -67,7 +68,7 @@ Les détails sont dans le GDD et dans l'architecture (« Système de design de l
 | Principe | Règle concrète | Exemple du projet |
 |---|---|---|
 | **KISS** | La solution la plus simple qui marche. Pas d'ECS, de framework ni de moteur physique. | Conduite = spline + décalage latéral borné (`AssistedSteering.ts`). |
-| **YAGNI** | Un module naît dans la phase qui en a besoin, jamais « au cas où ». | Pas de train, d'`EventBus` ni de `SceneManager` avant la phase 6. |
+| **YAGNI** | Un module naît dans la phase qui en a besoin, jamais « au cas où ». | Pas d'`EventBus` ni de `SceneManager` : rien n'en a besoin. |
 | **DRY** | Une seule source par réglage, par icône et par texte. | Les constantes sont dans `src/config/`. Les icônes de `src/art/icons.ts` servent à l'interface et aux panneaux 3D. |
 | **SoC** | La logique ne connaît pas le rendu ; le rendu lit l'état sans le modifier. | `src/game/` n'importe ni `three` ni le DOM. |
 | **SOLID** | Petites interfaces et dépendances injectées dans le point d'assemblage. | `InputSource`, `PathSampler` et `VoicePlayer` sont assemblés dans `App.ts` ; les tests utilisent des doublures. |
@@ -76,7 +77,7 @@ Les détails sont dans le GDD et dans l'architecture (« Système de design de l
 
 - Seul `src/rendering/` importe `three`.
 - Seul `src/ui/` manipule le DOM des écrans.
-- `src/game/`, `src/input/` et `src/config/` ne dépendent ni de `three` ni du DOM. `tests/unit/architecture.test.ts` le vérifie.
+- `src/game/`, `src/input/` et `src/config/` ne dépendent ni de `three` ni du DOM. `tests/unit/architecture.test.ts` vérifie les imports de `src/game/`, `src/input/` et `src/rendering/` ; pour `src/config/` et l'usage direct du DOM, relire soi-même.
 - **Aucune valeur magique hors de `src/config/`** (GDD §26). Couleurs : `palette.ts`.
 - Une mission est une **donnée** (`src/game/mission/missions.ts`), sans code propre à un commerce.
 - Tout ce qui crée une ressource (géométrie, texture, écouteur, timer) a sa méthode `dispose()`.
@@ -84,7 +85,7 @@ Les détails sont dans le GDD et dans l'architecture (« Système de design de l
 ## Dépendances
 
 - Uniquement des bibliothèques et APIs **récentes et maintenues** : dernière version stable, release de moins de 6 mois, vérifiée avec `npm view <pkg>` avant installation.
-- Ajouter une dépendance exige une justification. Aujourd'hui : `three`, et en développement `vite`, `typescript`, `vitest` et `@playwright/test`.
+- Ajouter une dépendance exige une justification. Aujourd'hui : `three`, et en développement `vite`, `typescript`, `vitest`, `@playwright/test` et les types `@types/three` et `@types/node`.
 - Aucune API dépréciée. Exemple : `PCFSoftShadowMap` est déprécié depuis three r186, on utilise `PCFShadowMap`. Les tests e2e échouent sur tout avertissement « deprecat ».
 - **Poids** : choisir le format le plus léger qui garde la qualité utile et ne copier que les ressources utilisées. Le jeu doit rester petit.
 - Aucun CDN, aucune police externe : le jeu doit fonctionner hors ligne.
@@ -97,6 +98,7 @@ npm run typecheck  # TypeScript strict
 npm test           # tests unitaires Vitest (dont le fuzz « mission toujours terminable »)
 npm run e2e        # Playwright (Chromium, manette simulée, captures dans tests/e2e/__screenshots__)
 npm run build      # typecheck puis build de production dans dist/
+npm run icons      # régénère les icônes PNG depuis les modèles (après un changement dans src/config/icons.ts)
 ```
 
 > **Windows :** lancer Vitest depuis un chemin qui commence par `C:\` en majuscule. Avec `c:\`, Vitest plante avec « Cannot read properties of undefined (reading 'config') ».

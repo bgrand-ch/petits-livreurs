@@ -28,7 +28,7 @@ flowchart TD
     ui --> game["game/<br/>logique pure"]
     rendering --> game
     audio --> game
-    game --> config["config/"]
+    game --> config["config/<br/>réglages"]
     input --> config
     ui --> icons["art/icons.ts<br/>SVG partagés"]
     rendering --> icons
@@ -39,8 +39,8 @@ flowchart TD
 - **`rendering/`** : le **seul** dossier qui importe `three`. Il lit un `WorldModel` et ne modifie jamais l'état du jeu.
 - **`ui/`** : les écrans DOM. Ils sont rendus depuis un `UiContext` en lecture seule et redessinés seulement quand leur clé change.
 - **`audio/`** : effets synthétisés et dialogue (une phrase à la fois).
-- **`config/`** : **toutes** les constantes (palette, conduite, caméra, qualité, entrées, gameplay, audio).
-- **`tests/unit/architecture.test.ts`** fait respecter ces frontières.
+- **`config/`** : **toutes** les constantes (palette, conduite, caméra, qualité, entrées, niveaux, monde, modèles, gameplay, audio). Elle n'importe de `game/` et d'`input/` que des **types**.
+- **`tests/unit/architecture.test.ts`** vérifie les imports : `game/` et `input/` n'importent ni `three` ni les couches d'affichage, et `rendering/` n'importe ni `ui/`, ni `audio/`, ni `app/`. Le reste (`config/`, usage direct du DOM, `three` hors de `rendering/`) se contrôle à la relecture.
 
 Écarts assumés par rapport à l'arborescence cible du GDD §17.4 :
 - `GameState` vit dans `game/`, car c'est de la logique pure et testable.
@@ -54,7 +54,7 @@ src/
 ├── app/App.ts               assemblage, boucle, pause, erreurs, plein écran, instantané de debug
 ├── core/GameLoop.ts         pas fixe de 1/60 s, plafond de rattrapage, timeScale
 ├── config/                  palette, driving, camera, quality, input, gameplay, audio, levels, world, models, icons
-├── art/icons.ts             icônes (PNG rendus depuis les modèles, flèches et pictogrammes SVG)
+├── art/icons.ts             icônes (PNG des packs ou rendus depuis les modèles, touches SVG, quelques formes dessinées en code)
 ├── input/                   InputActions, GamepadManager, KeyboardSource, InputMapper, DeviceWatcher
 ├── game/
 │   ├── GameState.ts         machine à états avec table de transitions et pause
@@ -64,35 +64,37 @@ src/
 │   ├── util/random.ts       PRNG déterministe (mulberry32), hashString
 │   ├── catalog/             symboles, produits, commerces
 │   ├── inventory/           Inventory (chargement protégé, livraison garantie), FallingCargo (marchandise tombée, ramassage)
-│   ├── mission/             Mission (types), missions (données), MissionRunner
+│   ├── mission/             Mission (types), missions (données), orders (commande et étagère tirées au hasard), MissionRunner
 │   ├── dialogue/lines.ts    phrases françaises
 │   ├── training/            training (étapes en données), TrainingRunner (un geste à la fois, jamais bloquant)
-│   └── progression/         DeliveryJournal (localStorage v2, migration v1, `trained`, `wins`, `letters`), learning (échelle de niveaux, ordre des lettres),
-│                            MenuSelection, stickers, Garage (couleur, sticker de toit, amis, mes lettres)
 │   ├── scenery/             AnimalReactions (klaxon → salut d'un animal, A4)
+│   └── progression/         DeliveryJournal (localStorage v2, migration v1, `trained`, `wins`, `letters`), learning (échelle de niveaux, ordre des lettres),
+│                            MenuSelection, stickers, friends (album), village (décorations gagnées), Garage (couleur, sticker de toit, amis, mes lettres)
 ├── rendering/               Renderer, Sky, WorldView, curvedWorld (monde rond), PieceView (un morceau de route ou de rails), roadMesh,
-│                            landmarks (pont, tunnel, trous et bosses), ModelLibrary (modèles glTF des packs), vehicleParts,
+│                            landmarks (pont, tunnel, lavage, passage à niveau, trous et bosses), ModelLibrary (modèles glTF des packs), vehicleParts,
 │                            VehicleView, TruckView, TrainView, RoofMascot, SignView, signBoard, microLife, SurpriseView, CreatureView (animaux et personnages),
-│                            buildings, products, CameraController, materials, iconTexture
+│                            VillageView (décorations du village), patches (champs, fleurs, tente), ground, water, Splash, HonkWaves, ConfettiBurst,
+│                            buildings, products, cargoLayout, CameraController, materials, iconTexture
 ├── audio/                   AudioManager, synth (fabrique les sons), DialogueManager, BrowserVoicePlayer, voiceChoice (voix française la plus naturelle, pure)
-└── ui/                      Screen, screens, Ui, styles.css
+└── ui/                      Screen, screens, Ui, strip (défilement d'une rangée du carnet, pur), styles.css
 tests/
 ├── unit/                    Vitest : logique, entrées, architecture, fuzz de mission
 └── e2e/                     Playwright : manette virtuelle, parcours complet, captures
 tools/, scripts/             outils de développement : `npm run icons` (icônes PNG depuis les modèles), `tools/sounds.html` (page d'écoute des sons)
 docs/                        documentation en Markdown (GDD, architecture, feuille de route, crédits)
-assets/                      publicDir de Vite : models/ (packs Kenney CC0), icons/, audio/ui/ (sons du UI Pack)
+assets/                      publicDir de Vite : models/ (packs Kenney CC0), icons/, audio/ui/ (sons du UI Pack), licenses/ (licence de three.js)
 ```
 
-L'arborescence cible du GDD §17.4 est atteinte progressivement. Chaque module naît dans sa phase, jamais vide : `vehicles/train` en phase 6, `difficulty` en phase 7, `settings` en phase 8.
+L'arborescence du GDD §17.4 est indicative : un module naît quand une phase en a besoin, jamais vide. La difficulté vit dans `config/levels.ts`, et le train réutilise la conduite de la camionnette.
 
 ## Flux d'une image
 
 1. `GameLoop` appelle `beginFrame()`. `App` lit les entrées et **conserve les appuis non consommés** (`keepPresses`) : un appui tombé sur une image sans pas de simulation n'est jamais perdu.
 2. `update(dt)` est appelé 0 à N fois par image, à pas fixe. Selon l'état :
-   - pause : Start ou A reprend ;
-   - carte : A démarre la mission ;
-   - sinon : `MissionRunner.update(dt, frame)`, qui émet des événements `say`, `effect` et `missionComplete`.
+   - pause : Start ou A reprend, B revient au village, Y allume ou éteint la musique ;
+   - carte : A ouvre le choix du niveau (ou lance l'entraînement), B ouvre le carnet, Y les crédits ;
+   - choix du niveau, carnet : navigation dans le menu ;
+   - sinon : `MissionRunner.update(dt, frame)`, qui émet des événements (`say`, `effect`, `honk`, `friendMet`, `missionComplete`…), et `TrainingRunner` pendant l'entraînement.
 3. `render(frameDt)` : `WorldView.update` (dt nul en pause), puis l'interface, le dialogue et le rendu WebGL.
 
 ## Interfaces clés
@@ -102,7 +104,7 @@ L'arborescence cible du GDD §17.4 est atteinte progressivement. Chaque module n
 | `InputSource` | `input/InputActions.ts` | `read(): PadState`, implémentée par `GamepadManager` et `KeyboardSource` |
 | `PathSampler` | `game/driving/RoadPath.ts` | `length`, `pointAt(s)`, `tangentAt(s)` |
 | `stepDrive(state, command, path, config, dt)` | `game/driving/AssistedSteering.ts` | conduite pure, 5 voies virtuelles (`laneOffsets`, `DriveState.lane`), `lateral` borné à `maxLateral` < demi-largeur, vitesse ≥ 0, arrêt assisté `stopAt` |
-| `MissionDef` | `game/mission/Mission.ts` | une mission décrite en données (commande par niveau, étagère, panneau, phrases) ; le tracé vient de `ROUTES` |
+| `MissionDef` | `game/mission/Mission.ts` | une mission décrite en données (commerce, véhicule, marchandises, panneau, phrases, partenaire de tournée) ; la commande et l'étagère viennent de `drawOrder`, le tracé de `ROUTES` |
 | `RouteGenerator` | `game/route/RouteGenerator.ts` | `reset(seed)`, `advance(segment, s)` : fait vivre le `RoadNetwork` autour du véhicule |
 | `WorldModel` | `rendering/WorldView.ts` | ce que la 3D a le droit de lire |
 | `UiContext` | `ui/Screen.ts` | ce que l'interface a le droit de lire |
@@ -162,7 +164,7 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
 - **Pastilles de coin** (`.corner-pill`) : crédits, pause et manette / clavier ont un seul style, petit, translucide et sans ombre. Les points du carrousel et de l'entraînement ont le même fond, pour rester lisibles sur tous les décors.
 - **Place des boutons** : A, l'action principale, à gauche ; B (retour, carnet, carte) à sa droite. Même taille et même opacité pour les deux ; seule l'action principale pulse doucement après quelques secondes d'inactivité (aide).
 - **Taille constante** : un menu ouvert garde la même largeur et la même hauteur quel que soit l'onglet ou le contenu (zones de choix de taille fixe, contenu centré).
-- **Une chose à la fois** : un écran de choix montre une seule rangée de choix. Exemple : le garage a trois onglets à gauche (↑ ↓) et une rangée à droite (← →). On n'y voit que ce qui est gagné, plus un « ? ». Tout tient en hauteur d'écran (`vh`), sans débordement.
+- **Une chose à la fois** : un écran de choix montre une seule rangée de choix. Exemple : le garage a jusqu'à quatre onglets à gauche (↑ ↓ ; l'album et « mes lettres » n'apparaissent qu'une fois remplis) et une rangée à droite (← →). On n'y voit que ce qui est gagné, plus un « ? ». Tout tient en hauteur d'écran (`vh`), sans débordement.
 - **Chargement** : la commande est une colonne de ronds (6 au plus). Une marchandise à charger reste en couleur, adoucie, dans un rond pointillé ; une fois chargée, elle s'affiche en plein dans un rond blanc. La cargaison au-dessus du véhicule est centrée, 3 par ligne sur 2 lignes au plus, dans un espace de taille fixe. Aucune carte ne change de taille pendant le chargement.
 - **Espacements** : uniquement l'échelle `--space-1`, `2`, `3`, `4` et `6` (en `vh`). Une touche et une image d'action n'ont pas de marge vide dans leur fichier, sinon l'espace réel n'est plus celui du CSS. Pastille : 3 sur les côtés, 2 en haut, en bas et entre la touche et l'image ; 4 entre deux pastilles.
 - **Tailles** : uniquement les tailles d'icônes définies (`tiny` 5 vh, `small` 7 vh, normale 10 vh, `big` 16 vh, `huge` 22 vh, `portrait` 26 vh).
@@ -175,6 +177,8 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
   - Seuls les points de niveau, les pastilles de couleur, les lettres et les chiffres sont dessinés en code.
 
 ## Journal des décisions
+
+Une décision plus récente remplace les précédentes sur le même sujet : les lignes anciennes restent pour l'historique.
 
 | Date | Décision | Raison |
 |---|---|---|
@@ -243,3 +247,7 @@ Une seule grammaire visuelle pour tous les écrans (`src/ui/styles.css`, `src/ui
 | 16/12/2026 | Touches en relief, actions plates ; une touche tenue s'enfonce à l'écran | Distinguer « j'appuie » de « ce qui va se passer » |
 | 16/12/2026 | Ardoise et anthracite des bâtiments repeints au chargement (`BUILDING_REPAINTS`), une texture partagée par pack | C'étaient les seules couleurs dures du monde ; les fichiers des packs restent intacts |
 | 16/12/2026 | `MissionRunner.showVillage()` : jamais de neige derrière le menu du village ; les missions gardent l'hiver | La neige était trop pâle derrière les cartes |
+| 16/12/2026 | Passage à niveau : `release` distinct de `duration` dans les spectacles | La camionnette repart dès que la voie est libre, pendant que le train, plus lent, s'éloigne |
+| 16/12/2026 | Station de lavage : rien ne traverse la route, à aucune hauteur (`carWash.test.ts`) | La caméra de suivi ne doit jamais entrer dans un décor |
+| 16/12/2026 | Carnet : `stripStart` (pur) fait défiler la rangée depuis ses bords ; une seule animation par appui (classe `settled`) | Retour de test : trop de mouvements à chaque appui |
+| 16/12/2026 | Aucun réglage de volume dans le jeu ; l'équilibre voix, effets et musique est fixé dans `AUDIO.volumes` | Le parent règle le son sur l'ordinateur |

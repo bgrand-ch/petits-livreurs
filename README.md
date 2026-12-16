@@ -1,13 +1,13 @@
 # Petits Livreurs
 
-Un jeu de livraison en 3D, doux et éducatif, pour les enfants de 3 à 6 ans. On le joue à la manette, sans savoir lire et sans connexion.
+Un jeu de livraison en 3D, doux et éducatif, pour les enfants de 3 à 6 ans. On le joue à la manette ou au clavier, sans savoir lire et sans connexion.
 La vision complète est dans [docs/GAME_DESIGN_DOCUMENT.md](docs/GAME_DESIGN_DOCUMENT.md). L'architecture est dans [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md). L'état d'avancement est dans [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
 
 ## Prérequis
 
 - Node.js 22.12 ou plus récent (24 LTS recommandé)
-- Un navigateur avec WebGL 2 : Chromium ou Chrome récent
-- Une manette compatible avec la Gamepad API (Xbox, PlayStation, 8BitDo…)
+- Un navigateur récent avec WebGL 2 : Chrome, Edge ou Firefox
+- Facultatif : une manette compatible avec la Gamepad API (Xbox, PlayStation, Nintendo, 8BitDo…)
 
 ## Installation et lancement
 
@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Ouvrir ensuite <http://localhost:5173>. Appuyer sur un bouton de la manette pour la réveiller.
+Ouvrir ensuite <http://localhost:5173>. Avec une manette, appuyer sur un bouton pour la réveiller.
 
 ## Commandes
 
@@ -34,7 +34,7 @@ Le clavier permet aussi de tout faire : flèches (conduire, choisir), Espace (A)
 
 ```bash
 npm run typecheck   # TypeScript
-npm test            # tests unitaires (dont 200 parties simulées de 20 minutes)
+npm test            # tests unitaires (dont plus de 1 400 parties simulées, toujours terminées)
 npx playwright install chromium   # une seule fois
 npm run e2e         # parcours complet avec une manette simulée ; captures dans tests/e2e/__screenshots__/
 ```
@@ -43,7 +43,7 @@ Sous Windows, lancer les commandes depuis `C:\…` avec un C majuscule (limite c
 
 ## Jouer en plein écran, sans connexion
 
-Le jeu vise un ordinateur standard et un navigateur récent (Chrome, Edge ou Firefox).
+Le jeu vise un ordinateur standard.
 
 1. Une fois, avec une connexion : `npm install`, puis `npm run build`.
 2. Ensuite, hors ligne : `npm run preview -- --port 4173`.

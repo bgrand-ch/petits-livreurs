@@ -17,7 +17,7 @@ Le reste (code, textes, effets sonores et musique synthétisés, quelques pictog
 
 | Outil | Licence |
 |---|---|
-| Vite, Vitest | MIT |
+| Vite, Vitest, types `@types/three` et `@types/node` | MIT |
 | TypeScript, Playwright | Apache 2.0 |
 
 ## Modèles 3D
@@ -29,7 +29,7 @@ Tous les modèles de `assets/models/` viennent de **Kenney** (www.kenney.nl), so
 | `pets/` | Cube Pets 2.0 |
 | `food/` | Food Kit 2.0 |
 | `car/` | Car Kit 3.1 |
-| `train/` | Train Kit 1.1 |
+| `train/` | Train Kit 1.1 (avec Guus Vermeulen et Tony Schaer) |
 | `nature/` | Nature Kit 2.1 |
 | `suburban/` | City Kit Suburban 2.0 |
 | `commercial/` | City Kit Commercial 2.1 |
@@ -39,13 +39,13 @@ Tous les modèles de `assets/models/` viennent de **Kenney** (www.kenney.nl), so
 | `platformer/` | Platformer Kit 4.1 |
 | `hexagon/` | Hexagon Kit 2.0 (petit moulin à vent) |
 | `fantasy/` | Fantasy Town Kit 2.0 (étals, charrette, lanterne, fontaine, arbres) |
-| `watercraft/` | Watercraft Pack (petite barque) |
-| `holiday/` | Holiday Kit (ambiance d'hiver : sapins enneigés, bonhommes de neige, cadeaux, banc) |
-| `toycar/` | Toy Car Kit (petites voitures jouets) |
-| `survival/` | Survival Kit (arbres d'automne, seau, caisse, poteau indicateur) |
+| `watercraft/` | Watercraft Kit 2.1 (petite barque) |
+| `holiday/` | Holiday Kit 2.0 (ambiance d'hiver : sapins enneigés, bonhommes de neige, cadeaux, banc) |
+| `toycar/` | Toy Car Kit 1.2 (petites voitures jouets) |
+| `survival/` | Survival Kit 2.0 (arbres d'automne, seau, caisse, poteau indicateur) |
 | `cityroads/` | City Kit Roads 2.2 (cône de chantier : image de l'entraînement) |
 
-Seuls les modèles utilisés par le jeu sont copiés. La liste fait foi dans `src/config/models.ts`.
+On ne copie que les modèles utilisés par le jeu. La liste de référence est dans `src/config/models.ts`.
 
 Merci Kenney !
 
@@ -53,7 +53,7 @@ Merci Kenney !
 
 | Dossier | Pack |
 |---|---|
-| `assets/icons/keys/`, `assets/icons/input/` | Input Prompts 1.5 (boutons Xbox, PlayStation et Nintendo, touches du clavier, manettes ; redessinées en relief à partir des formes du pack, barre d'espace élargie et sans mot anglais) |
+| `assets/icons/keys/`, `assets/icons/input/` | Input Prompts 1.5A (boutons Xbox, PlayStation et Nintendo, touches du clavier, manettes ; redessinées en relief à partir des formes du pack, barre d'espace élargie et sans mot anglais) |
 | `assets/audio/ui/`, `assets/icons/ui/` | UI Pack 2.0 (sons et étoile) |
 | `assets/icons/actions/` | Game Icons (pictogrammes : lecture, maison, rejouer, musique, pause, flèches), reteintés dans la couleur du jeu |
 
