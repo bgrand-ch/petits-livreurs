@@ -56,6 +56,12 @@ Le jeu vise un ordinateur standard.
    `--autoplay-policy` est nécessaire, car un appui sur la manette ne compte pas comme un geste utilisateur pour le son et le plein écran.
 4. Si l'image n'est pas fluide, ajouter `?quality=low` à l'adresse.
 
+## Mise en ligne
+
+Chaque mise à jour de `main` construit le jeu et le publie sur GitHub Pages ([deploy.yml](.github/workflows/deploy.yml)). L'action ne lance aucun test : les lancer avant, sur son ordinateur. Elle peut aussi être relancée à la main depuis l'onglet **Actions**.
+
+Une seule fois, dans le dépôt GitHub : **Settings → Pages → Source : GitHub Actions**.
+
 ## Mise à jour des dépendances
 
 Chaque mois :

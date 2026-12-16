@@ -1,3 +1,4 @@
+import { assetUrl } from './assets';
 import { ANIMAL_MODELS, VEHICLE_PAINT_SWATCHES, KEEPER_MODELS, PRODUCT_MODELS, SHOP_DISPLAY_MODELS, SURPRISE_MODELS, TRAINING_MODEL, VEHICLE_MODELS, type ModelSpec } from './models';
 import { PALETTE } from './palette';
 
@@ -18,9 +19,9 @@ const FRONT_ABOVE = [0.9, 1.1, 1.6] as const;
 const PORTRAIT = [0.35, 0.25, 1] as const;
 const THREE_QUARTER = [1.3, 0.9, 1.2] as const;
 
-export const iconPath = (path: string): string => `/icons/${path}.png`;
+export const iconPath = (path: string): string => assetUrl(`icons/${path}.png`);
 /** A vector picture from a pack (UI Pack, Input Prompts): sharp at every size. */
-export const vectorIconPath = (path: string): string => `/icons/${path}.svg`;
+export const vectorIconPath = (path: string): string => assetUrl(`icons/${path}.svg`);
 
 export const ICON_RENDERS: readonly IconRender[] = [
   ...Object.entries(PRODUCT_MODELS).map(([id, spec]) => ({ path: `products/${id}`, spec, view: FRONT_ABOVE })),

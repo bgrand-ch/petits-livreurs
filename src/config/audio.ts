@@ -1,3 +1,4 @@
+import { assetUrl } from './assets';
 import type { VehicleId } from './driving';
 import type { AnimalSpecies } from '../game/mission/Mission';
 import type { FriendId } from '../game/progression/friends';
@@ -54,10 +55,10 @@ export const AUDIO = {
 
 /** Effects played from Kenney's CC0 UI Pack recordings (assets/audio/ui); the others are synthesised. */
 // A recorded horn (CC0) replaces the synthesised one as soon as its file is listed here, for
-// instance `horn: '/audio/vehicles/horn.ogg'` (file in assets/audio/vehicles/, credited in docs/CREDITS.md).
+// instance `horn: assetUrl('audio/vehicles/horn.ogg')` (file in assets/audio/vehicles/, credited in docs/CREDITS.md).
 export const EFFECT_FILES: Partial<Readonly<Record<EffectId, string>>> = {
-  select: '/audio/ui/switch-a.ogg',
-  validate: '/audio/ui/click-a.ogg',
+  select: assetUrl('audio/ui/switch-a.ogg'),
+  validate: assetUrl('audio/ui/click-a.ogg'),
 };
 
 export type EffectId =

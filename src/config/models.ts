@@ -1,4 +1,5 @@
 import type { KeeperId, ProductId, ShopId } from '../game/catalog/catalog';
+import { assetUrl } from './assets';
 import type { AnimalSpecies } from '../game/mission/Mission';
 import { PALETTE } from './palette';
 
@@ -414,4 +415,4 @@ export function allModelSpecs(): ModelSpec[] {
 }
 
 /** URL of a model file (served from `assets/`). */
-export const modelUrl = (model: string): string => `/models/${model}.glb`;
+export const modelUrl = (model: string): string => assetUrl(`models/${model}.glb`);

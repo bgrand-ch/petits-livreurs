@@ -53,7 +53,7 @@ src/
 ├── main.ts                  détection WebGL 2, préchargement des modèles, création de App
 ├── app/App.ts               assemblage, boucle, pause, erreurs, plein écran, instantané de debug
 ├── core/GameLoop.ts         pas fixe de 1/60 s, plafond de rattrapage, timeScale
-├── config/                  palette, driving, camera, quality, input, gameplay, audio, levels, world, models, icons
+├── config/                  palette, driving, camera, quality, input, gameplay, audio, levels, world, models, icons, assets (adresses des fichiers)
 ├── art/icons.ts             icônes (PNG des packs ou rendus depuis les modèles, touches SVG, quelques formes dessinées en code)
 ├── input/                   InputActions, GamepadManager, KeyboardSource, InputMapper, DeviceWatcher
 ├── game/
@@ -251,3 +251,4 @@ Une décision plus récente remplace les précédentes sur le même sujet : les 
 | 16/12/2026 | Station de lavage : rien ne traverse la route, à aucune hauteur (`carWash.test.ts`) | La caméra de suivi ne doit jamais entrer dans un décor |
 | 16/12/2026 | Carnet : `stripStart` (pur) fait défiler la rangée depuis ses bords ; une seule animation par appui (classe `settled`) | Retour de test : trop de mouvements à chaque appui |
 | 16/12/2026 | Aucun réglage de volume dans le jeu ; l'équilibre voix, effets et musique est fixé dans `AUDIO.volumes` | Le parent règle le son sur l'ordinateur |
+| 16/12/2026 | Déploiement sur GitHub Pages à chaque mise à jour de `main` (`.github/workflows/deploy.yml`), sans tests ; adresses relatives (`base: './'`, `assetUrl`) | Le site est servi dans un sous-dossier ; les tests se lancent sur l'ordinateur avant |

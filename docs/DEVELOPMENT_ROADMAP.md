@@ -164,6 +164,7 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - [ ] A10 Vibration légère (option)
 - [ ] Détection automatique de la qualité ; mesures sur un ordinateur portable ordinaire
 - [ ] Tests hors ligne prolongés
+- [x] Mise en ligne automatique sur GitHub Pages à chaque mise à jour de `main` (à activer une fois dans les réglages du dépôt)
 - [ ] Version finale de production : premiers essais par les enfants (§24.5)
 
 ## À discuter (retours du 15/12/2026)
