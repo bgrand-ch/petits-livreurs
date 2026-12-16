@@ -2,7 +2,8 @@
   "name": "petits-livreurs",
   "private": true,
   "version": "0.1.0",
-  "description": "Les Petits Livreurs — jeu 3D miniature, doux et éducatif pour les enfants de 3 à 5 ans.",
+  "description": "Petits Livreurs — jeu 3D miniature, doux et éducatif pour les enfants de 3 à 6 ans.",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12"

@@ -1,5 +1,6 @@
 import { ANIMAL_VOICES, type EffectId } from '../config/audio';
-import { BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, RingGeometry, Vector3, type BufferGeometry } from 'three';
+import { curved } from './curvedWorld';
+import { BoxGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, RingGeometry, Vector3, type BufferGeometry } from 'three';
 import type { VehicleId } from '../config/driving';
 import { DRIVING } from '../config/driving';
 import type { LetterProgress } from '../game/progression/learning';
@@ -44,6 +45,11 @@ const SHOP_YARD_RADIUS = 4.2;
 /** Spacing between the rings of a round road end (it must bend with the round world). */
 const CAP_RING_SPACING = 0.6;
 const SURFACE_COLOURS: Readonly<Record<Surface, string>> = { asphalt: PALETTE.road, dirt: PALETTE.roadDirt };
+/**
+ * Where the surface changes, the new one blends in over this length at the piece start (m), and its
+ * edge marks begin once the blend is well under way (user feedback: the change was too abrupt).
+ */
+const SURFACE_BLEND = { length: 6, edgesFrom: 3.5 };
 
 // Toy railway (GDD §8.4): ballast bed, two rails, wooden sleepers.
 const BALLAST_WIDTH = 2.2;
@@ -66,7 +72,7 @@ const DEPOT_BACK_OFFSET = -1;
 // Train station beside the track (left side), centred on the stopped train.
 const STATION_CENTRE_BACK = 3;
 const PLATFORM_LENGTH = 9;
-const PLATFORM_SIDE = -2.2;
+export const PLATFORM_SIDE = -2.2;
 /** The train's start station: track behind the train to a buffer stop, platform alongside. */
 const STATION = { trackBehind: 8, platformAhead: -2, propsSide: 0.4, buffer: { width: 1.6, height: 0.7, depth: 0.4 } };
 /** Start and arrival markers: banners each side of the road (or of track and platform), lanterns. */
@@ -86,6 +92,8 @@ export interface PieceOptions {
   readonly depot: boolean;
   /** Where the train stops before the end of its station piece. */
   readonly stationStopMargin: number;
+  /** Surface of the road leading into this piece, if any: a different one blends in softly. */
+  readonly previousSurface: Surface | null;
 }
 
 /**
@@ -110,7 +118,7 @@ export class PieceView {
   ) {
     if (options.vehicle === 'train') this.addRails(path, materials);
     // A tour's first shop stands beside the road, which goes on: no arrival square there.
-    else this.addRoad(path, options.siblings, materials, def.end.kind === 'destination' && !def.end.onward, options.depot);
+    else this.addRoad(path, options.siblings, materials, def.end.kind === 'destination' && !def.end.onward, options.depot, options.previousSurface);
     for (const landmark of def.landmarks ?? []) this.addBuilt(buildLandmark(landmark, path, materials, models, options.vehicle === 'train' ? RAIL_TOP : ROAD_HEIGHT), landmark.from);
     this.addScenery(thin(def.scenery ?? [], options.quality.sceneryDensity));
 
@@ -213,9 +221,9 @@ export class PieceView {
     this.root.position.y = y;
   }
 
-  /** Pulses the board of `side` on this piece's fork sign, if any. */
-  updateSign(dt: number, hint: Side | null): void {
-    this.sign?.update(dt, hint);
+  /** Pulses the board of `hint` on this piece's fork sign, if any, and lifts the chosen board. */
+  updateSign(dt: number, hint: Side | null, chosen: Side | null = null): void {
+    this.sign?.update(dt, hint, chosen);
   }
 
   /** The creatures of this piece (for the world's calm idle moves). */
@@ -251,6 +259,7 @@ export class PieceView {
 
   dispose(): void {
     this.sign?.dispose();
+    this.blendMaterial?.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     // Model geometries belong to the model library: only the piece's own geometries are freed.
     for (const animal of this.animals.values()) animal.dispose();
@@ -271,23 +280,42 @@ export class PieceView {
    * village road with flush edge lines, or a dirt road with darker edges. Nothing stands
    * up at the edge: the truck may roll onto the verge. Round ends: no road is ever cut off.
    */
-  private addRoad(path: RoadPath, siblings: readonly Vec2[], materials: MaterialLibrary, destination: boolean, depot: boolean): void {
+  private addRoad(path: RoadPath, siblings: readonly Vec2[], materials: MaterialLibrary, destination: boolean, depot: boolean, previous: Surface | null): void {
     const surface = this.def.surface ?? 'asphalt';
+    const blend = previous !== null && previous !== surface ? Math.min(SURFACE_BLEND.length, path.length / 2) : 0;
     const strip = (offset: number, width: number, height: number, colour: string, from = 0, to = path.length): void => {
       const mesh = new Mesh(this.track(extrudeAlongPath(path, { offset, width, height, from, to })), materials.get(colour));
       mesh.receiveShadow = true;
       this.root.add(mesh);
     };
     const base = SURFACE_COLOURS[surface];
-    strip(0, DRIVING.roadWidth, ROAD_HEIGHT, base);
+    if (blend > 0) {
+      // The previous surface fades into this one: an eased gradient along the road, no hard line.
+      const before = new Color(SURFACE_COLOURS[previous!]);
+      const after = new Color(base);
+      const colour = new Color();
+      const colourAt = (s: number): Color => {
+        const t = Math.min(1, s / blend);
+        return colour.copy(before).lerp(after, t * t * (3 - 2 * t));
+      };
+      const material = curved(new MeshLambertMaterial({ vertexColors: true }));
+      this.blendMaterial = material;
+      const mesh = new Mesh(this.track(extrudeAlongPath(path, { offset: 0, width: DRIVING.roadWidth, height: ROAD_HEIGHT, from: 0, to: blend, step: 0.25, colourAt })), material);
+      mesh.receiveShadow = true;
+      this.root.add(mesh);
+      strip(0, DRIVING.roadWidth, ROAD_HEIGHT, base, blend);
+    } else {
+      strip(0, DRIVING.roadWidth, ROAD_HEIGHT, base);
+    }
+    const edgesFrom = blend > 0 ? (blend * SURFACE_BLEND.edgesFrom) / SURFACE_BLEND.length : 0;
     const half = DRIVING.roadWidth / 2;
     if (surface === 'asphalt') {
       for (const offset of [-(half - EDGE_LINE_INSET), half - EDGE_LINE_INSET]) {
-        for (const [from, to] of clearRanges(path, siblings, half + EDGE_LINE_INSET, offset)) strip(offset, EDGE_LINE_WIDTH, ROAD_HEIGHT + MARK_LIFT, PALETTE.curb, from, to);
+        for (const [from, to] of clearRanges(path, siblings, half + EDGE_LINE_INSET, offset)) if (to > edgesFrom) strip(offset, EDGE_LINE_WIDTH, ROAD_HEIGHT + MARK_LIFT, PALETTE.curb, Math.max(from, edgesFrom), to);
       }
     } else {
       for (const offset of [-half, half]) {
-        for (const [from, to] of clearRanges(path, siblings, half + DIRT_EDGE_WIDTH, offset)) strip(offset, DIRT_EDGE_WIDTH, ROAD_HEIGHT - MARK_LIFT, PALETTE.roadDirtEdge, from, to);
+        for (const [from, to] of clearRanges(path, siblings, half + DIRT_EDGE_WIDTH, offset)) if (to > edgesFrom) strip(offset, DIRT_EDGE_WIDTH, ROAD_HEIGHT - MARK_LIFT, PALETTE.roadDirtEdge, Math.max(from, edgesFrom), to);
       }
     }
     // A round end, below the road top and its edge marks (no flickering line through them): hidden under the next piece, visible where none is yet
@@ -352,6 +380,8 @@ export class PieceView {
   private readonly surprises: SurpriseView[] = [];
   private readonly depot: boolean;
   private readonly landmarkUpdates: Array<{ from: number; update: NonNullable<Built['update']> }> = [];
+  /** Vertex-coloured material of the surface blend, if this piece has one. */
+  private blendMaterial: MeshLambertMaterial | null = null;
   private readonly species = new Map<string, AnimalSpecies>();
   /** Animals waving right now (each says its voice once per wave). */
   private readonly waving = new Set<string>();

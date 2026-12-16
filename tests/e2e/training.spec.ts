@@ -42,14 +42,14 @@ test('first launch: only the training, played step by step with the gamepad, the
   await expect(page.getByTestId('training-prompt')).toHaveAttribute('data-action', 'accelerate');
   await page.waitForTimeout(600);
   await shot(page, '31-training-accelerate');
-  await holdThrough(page, PAD.A, 'accelerate');
+  await holdThrough(page, PAD.UP, 'accelerate');
 
   await waitForAction(page, 'slowDown');
-  await holdThrough(page, PAD.B, 'slowDown');
+  await holdThrough(page, PAD.DOWN, 'slowDown');
 
   await waitForAction(page, 'horn');
-  await hold(page, PAD.A, true); // keep rolling while honking
-  for (let i = 0; i < 10 && (await snapshot(page)).trainingAction === 'horn' && (await snapshot(page)).trainingPhase === 'step'; i++) await press(page, PAD.X);
+  await hold(page, PAD.UP, true); // keep rolling while honking
+  for (let i = 0; i < 10 && (await snapshot(page)).trainingAction === 'horn' && (await snapshot(page)).trainingPhase === 'step'; i++) await press(page, PAD.A);
 
   // Second part: the van, on the same kind of road.
   await waitForAction(page, 'steer');
@@ -68,9 +68,14 @@ test('first launch: only the training, played step by step with the gamepad, the
   // The parcel on the road: driving straight on picks it up, or the step passes by itself.
   await waitForAction(page, 'pickUp', 90_000);
   await page.waitForFunction(() => window.__PETITS_LIVREURS__.trainingAction !== 'pickUp', null, { timeout: 90_000 });
-  await hold(page, PAD.A, false);
+  await hold(page, PAD.UP, false);
 
-  // "You are ready!", then back to the village: the missions are open, the training stays replayable.
+  // "You are ready!": the star card of a mission's end, then B (the house) goes back to the village.
+  await expect(page.getByTestId('training-complete')).toBeVisible({ timeout: 60_000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="training-complete"]')?.parentElement?.querySelector('.choices') !== null, null, { timeout: 10_000 });
+  await shot(page, '34a-training-complete');
+  await press(page, PAD.B);
+  // The missions are open, the training stays replayable.
   await waitForState(page, 'MISSION_MAP', 60_000);
   const after = await snapshot(page);
   expect(after.trained).toBe(true);

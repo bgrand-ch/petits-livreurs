@@ -27,7 +27,8 @@ export type MissionEvent =
   /** The horn (truck) or whistle (train). */
   | { readonly type: 'honk' }
   /** A friend met on the road (album): the vehicle passed close to it, or delivered to it. */
-  | { readonly type: 'friendMet'; readonly friend: FriendId }
+  /** `at`: where the friend stands (a roadside animal), for a little celebration there. */
+  | { readonly type: 'friendMet'; readonly friend: FriendId; readonly at?: Vec2 }
   | { readonly type: 'effect'; readonly effect: EffectId }
   | { readonly type: 'missionComplete'; readonly missionId: string; readonly delivered: readonly ProductId[] };
 
@@ -83,6 +84,7 @@ export class MissionRunner {
   private forks = 0;
   private lastDrop: ProductId | null = null;
   private splashes = 0;
+  private honks = 0;
   private inventoryState: Inventory;
   private driveState: DriveState = initialDrive();
   private segment: string;
@@ -218,15 +220,11 @@ export class MissionRunner {
   }
   /** True once the keeper has enjoyed the delivery: the star card can be shown. */
   get starVisible(): boolean {
-    return this.state.playState === 'MISSION_COMPLETE' && this.celebration >= this.delightTime;
+    return this.state.playState === 'MISSION_COMPLETE' && this.celebration >= this.gameplay.keeperJoy;
   }
   /** True once the celebration is over and the replay / map choices can be shown. */
   get choicesVisible(): boolean {
-    return this.state.playState === 'MISSION_COMPLETE' && this.celebration >= this.delightTime + this.gameplay.celebrationDuration;
-  }
-  /** How long the keeper enjoys the delivery, joy hops included, before the star card. */
-  private get delightTime(): number {
-    return this.gameplay.delight[SHOPS[(this.currentStop ?? this.mission).shop].delight] + this.gameplay.delight.joy;
+    return this.state.playState === 'MISSION_COMPLETE' && this.celebration >= this.gameplay.keeperJoy + this.gameplay.celebrationDuration;
   }
   /**
    * True when the child has not acted for a while at a moment of choice (appendix A5),
@@ -302,12 +300,12 @@ export class MissionRunner {
   beginFree(): void {
     this.reset();
     if (this.state.current !== 'DRIVING') this.state.go('DRIVING');
-    this.emit({ type: 'honk' });
+    this.toot();
   }
 
   /** Puts a parcel on the road ahead, to be picked up by driving over it (training). */
-  placeParcel(productId: ProductId): void {
-    this.cargo.add(productId);
+  placeParcel(productId: ProductId, ahead?: number): void {
+    this.cargo.add(productId, ahead);
   }
 
   /** At a fork, takes a road for the child (training: a fork never waits too long). */
@@ -407,7 +405,7 @@ export class MissionRunner {
   private startDriving(): void {
     this.departAt = null;
     // A happy toot as the vehicle leaves (the camera shows it from its side meanwhile).
-    this.emit({ type: 'honk' });
+    this.toot();
     this.emit({ type: 'say', line: this.mission.lines.letsGo });
     this.segment = this.route.start;
     this.driveState = initialDrive(0, this.driving.cruiseSpeed);
@@ -415,7 +413,7 @@ export class MissionRunner {
   }
 
   private updateDriving(dt: number, frame: InputFrame): void {
-    if (frame.pressed.x) this.honk();
+    if (frame.pressed.a) this.honk();
 
     const def = this.network.segment(this.segment);
     const path = this.network.path(this.segment);
@@ -444,8 +442,8 @@ export class MissionRunner {
       }
     } else if (end.kind === 'destination' && end.sign === this.targetSign && !this.served.has(this.stop!)) {
       if (this.state.current === 'DRIVING' && !this.passing && this.driveState.s >= path.length - this.gameplay.arrivalZoneLength) {
-        // Holding A into the station passes it once: a gentle extra lap, never a failure (GDD §8.4).
-        if (end.passNext && frame.held.a && this.passes < this.gameplay.maxStationPasses) {
+        // Holding ↑ into the station passes it once: a gentle extra lap, never a failure (GDD §8.4).
+        if (end.passNext && frame.held.up && this.passes < this.gameplay.maxStationPasses) {
           this.passing = true;
         } else {
           this.state.go('ARRIVAL');
@@ -466,9 +464,9 @@ export class MissionRunner {
     const assisted = this.state.current === 'ARRIVAL';
     const command: DriveCommand = {
       steer,
-      // A, ↑ or the stick pushed up speed up (↑ keeps its "straight on" meaning at a fork).
-      accelerate: !assisted && (frame.held.a || (frame.held.up && this.state.current !== 'ROUTE_DECISION')),
-      brake: !assisted && (frame.held.b || frame.held.down),
+      // The arrows (or the stick) drive: ↑ faster, ↓ slower. At a fork ↑ means "straight on" until a road is chosen.
+      accelerate: !assisted && frame.held.up && (this.state.current !== 'ROUTE_DECISION' || this.chosen !== null),
+      brake: !assisted && frame.held.down,
       stopAt,
       verge: this.vergeOpen(def, path.length),
     };
@@ -541,9 +539,39 @@ export class MissionRunner {
     }
   }
 
+  /**
+   * The friendly animals around the vehicle (the training's horn step): metres to the nearest one
+   * still ahead, if any, and whether one is close enough to answer the horn.
+   */
+  get animalsAround(): { readonly ahead: number | null; readonly inReach: boolean } {
+    const path = this.network.path(this.segment);
+    const pose = poseOnPath(path, Math.min(this.driveState.s, path.length), this.driveState.lateral);
+    const forward = { x: Math.sin(pose.heading), z: Math.cos(pose.heading) };
+    let ahead: number | null = null;
+    let inReach = false;
+    for (const animal of this.liveAnimals()) {
+      const d = distance(animal.at, pose.position);
+      if (d <= this.gameplay.hornReactionRadius) inReach = true;
+      const inFront = (animal.at.x - pose.position.x) * forward.x + (animal.at.z - pose.position.z) * forward.z >= 0;
+      if (inFront && (ahead === null || d < ahead)) ahead = d;
+    }
+    return { ahead, inReach };
+  }
+
+  /** Counts the horn (or whistle) sounds: the view sends little sound waves from the vehicle on each new one. */
+  get honkCount(): number {
+    return this.honks;
+  }
+
+  /** The horn sounds (the child's X, a happy toot on leaving). */
+  private toot(): void {
+    this.honks += 1;
+    this.emit({ type: 'honk' });
+  }
+
   /** Horn or whistle: a nearby animal may wave back (appendix A4). */
   private honk(): void {
-    this.emit({ type: 'honk' });
+    this.toot();
     const path = this.network.path(this.segment);
     const at = poseOnPath(path, Math.min(this.driveState.s, path.length), this.driveState.lateral).position;
     this.animals.honk(at, this.liveAnimals());
@@ -596,7 +624,8 @@ export class MissionRunner {
       this.showActive = null;
       return null;
     }
-    return active.stopAt;
+    // Released before the end: the van goes on while the little train still rolls away.
+    return this.showTime < config.release ? active.stopAt : null;
   }
 
   /**
@@ -609,7 +638,7 @@ export class MissionRunner {
         const friend = friendOf(item);
         if (!friend || this.met.has(friend) || distance(item.at, at) > this.gameplay.hornReactionRadius) continue;
         this.met.add(friend);
-        this.emit({ type: 'friendMet', friend });
+        this.emit({ type: 'friendMet', friend, at: item.at });
       }
     }
   }
@@ -621,12 +650,13 @@ export class MissionRunner {
   }
 
   /** Each play of the same mission and level drives a new road; the same play is reproducible. */
-  /** Drawn from this play's seed (same as the road): a replay gives a new order. */
-  private drawOrder(): DrawnOrder {
+  /** Drawn from this play's seed (same as the road): a replay gives a new order, with other goods first. */
+  private drawOrder(previous?: DrawnOrder): DrawnOrder {
     return drawOrder(
       this.stops.map((stop) => stop.goods),
       this.levelConfig,
       seededRandom(hashString(`order:${this.seed()}`)),
+      previous?.order.map((line) => line.productId) ?? [],
     );
   }
 
@@ -678,7 +708,7 @@ export class MissionRunner {
 
   private updateDelivery(dt: number, frame: InputFrame): void {
     if (!this.unloading) {
-      if (frame.pressed.a || frame.pressed.up) {
+      if (frame.pressed.a) {
         this.unloading = true;
         this.unloadTimer = 0;
       }
@@ -738,8 +768,22 @@ export class MissionRunner {
     else if (frame.pressed.b) this.state.go('MISSION_MAP');
   }
 
+  /**
+   * The village map shows this world behind its menu: always a green one (user request: the snow was too
+   * pale there). The next play draws its own season, snow included.
+   */
+  showVillage(): void {
+    if (this.route.currentAmbiance !== 'winter') return;
+    this.route.reset(this.seed(), { snow: false });
+    this.driveState = initialDrive(0, this.driving.cruiseSpeed);
+    this.segment = this.route.start;
+    this.showActive = null;
+    this.chosen = null;
+    this.cargo.reset();
+  }
+
   private reset(): void {
-    this.drawn = this.drawOrder();
+    this.drawn = this.drawOrder(this.drawn);
     this.inventoryState = new Inventory(this.drawn.order);
     this.animals.reset();
     this.cargo.reset();

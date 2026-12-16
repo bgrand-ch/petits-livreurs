@@ -157,7 +157,7 @@ export const MISSION_008: MissionDef = {
   vehicle: 'train',
   learningGoal: 'Recognise vegetables, count, stop at the right station.',
   /** The shop's goods: each play draws its order from them (user request: randomness). */
-  goods: ['corn', 'tomato', 'broccoli', 'pumpkin', 'mushroom'],
+  goods: ['corn', 'tomato', 'pumpkin', 'mushroom'],
   destinationSign: 'corn',
   lines: {
     greeting: 'caterpillarHello',

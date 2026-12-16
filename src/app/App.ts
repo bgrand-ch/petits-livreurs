@@ -15,12 +15,15 @@ import { MissionRunner, type MissionEvent } from '../game/mission/MissionRunner'
 import { missionSelling, rewardOrder, tourPartner } from '../game/mission/missions';
 import { letterProgress, openLevels, type LetterProgress } from '../game/progression/learning';
 import { DeliveryJournal, type JournalStorage } from '../game/progression/DeliveryJournal';
-import { KEEPERS, type KeeperId } from '../game/catalog/catalog';
-import { Garage, roofStickerOf } from '../game/progression/Garage';
+import { KEEPERS, SHOPS, type KeeperId } from '../game/catalog/catalog';
+import type { Vec2 } from '../game/driving/vec2';
+import { Garage, roofStickerOf, type GarageTab } from '../game/progression/Garage';
+import { COLOUR_NAMES, friendLabel, levelLabel, lineText, MENU_WORDS, missionLabel, productLabel, TAB_LABELS } from '../game/dialogue/lines';
 import { villageDecorations } from '../game/progression/village';
 import { MenuSelection } from '../game/progression/MenuSelection';
 import { keeperStickers, type Sticker } from '../game/progression/stickers';
 import { TrainingRunner, type TrainingEvent } from '../game/training/TrainingRunner';
+import { DeviceWatcher } from '../input/DeviceWatcher';
 import { GamepadManager } from '../input/GamepadManager';
 import { keepPresses, NEUTRAL_FRAME, withoutPresses, type InputFrame } from '../input/InputActions';
 import { InputMapper } from '../input/InputMapper';
@@ -55,12 +58,21 @@ export class App {
   private readonly gamepads = new GamepadManager();
   private readonly keyboard = new KeyboardSource(window);
   private readonly input = new InputMapper([this.gamepads, this.keyboard]);
+  /** What the child plays with: the keys shown and named are its keys. */
+  private readonly devices = new DeviceWatcher(this.gamepads, this.keyboard);
   private readonly journal: DeliveryJournal;
   private readonly stickers: readonly Sticker[];
   private readonly audio = new AudioManager();
-  private readonly dialogue = new DialogueManager(new BrowserVoicePlayer(), () => performance.now() / 1000);
+  /** The menu label said last (state and selection), and the journal tab it named, if any. */
+  private announced: string | null = null;
+  /** New friends met so far and where the last one stands: confetti burst there in the world. */
+  private friendBurst: { readonly count: number; readonly at: Vec2 | null } = { count: 0, at: null };
+  private announcedTab: GarageTab | null = null;
+  private readonly dialogue = new DialogueManager(new BrowserVoicePlayer(), () => performance.now() / 1000, undefined, undefined, (line) => lineText(line, this.devices.device));
   /** Village map: one card per mission, then the training card (only the training before it is done). */
   private mapSelection: MenuSelection;
+  /** The credits are open over the map (for the parents). */
+  private creditsOpen = false;
   /** The training being played, if any. */
   private training: TrainingRunner | null = null;
   /** The levels open for the mission picked (the ladder grows with the child), and the one selected. */
@@ -80,7 +92,6 @@ export class App {
   /** Vehicle state before the latest simulation step, for interpolated rendering. */
   private previousVehicle: VehicleState | null = null;
   private alpha = 0;
-  private hadGamepad = false;
   private failed = false;
 
   constructor(
@@ -112,6 +123,7 @@ export class App {
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onUserGesture);
     window.addEventListener('pointerdown', this.onUserGesture);
+    document.addEventListener('fullscreenchange', this.onFullscreenChange);
     if (options.debug) this.exposeDebugSnapshot();
     this.state.go('MISSION_MAP');
   }
@@ -125,10 +137,8 @@ export class App {
   private beginFrame(): void {
     // Presses polled on a frame without any simulation step are kept for the next step.
     this.frame = keepPresses(this.input.poll(), this.frame);
-    const hasGamepad = this.gamepads.connectedCount > 0;
-    // A gamepad unplugged during play pauses the game: nothing happens until it is back (GDD §24.2).
-    if (this.hadGamepad && !hasGamepad) this.pause();
-    this.hadGamepad = hasGamepad;
+    // The gamepad in use unplugged: the game pauses until it is back or the keyboard goes on (GDD §24.2).
+    if (this.devices.update()) this.pause();
   }
 
   private update(dt: number): void {
@@ -137,6 +147,7 @@ export class App {
     this.frame = withoutPresses(frame); // Each press is consumed by exactly one step.
     if (Object.values(frame.pressed).some(Boolean)) this.audio.unlock();
 
+    this.announce();
     if (this.state.isPaused) {
       if (frame.pressed.start || frame.pressed.a) this.state.resume();
       else if (frame.pressed.y) this.journal.setMusic(!this.journal.music); // the optional little tune
@@ -156,15 +167,69 @@ export class App {
 
     switch (this.state.current) {
       case 'MISSION_MAP':
+        this.runner.showVillage();
         return this.updateMap(dt, frame);
       case 'LEVEL_SELECT':
         return this.updateLevelChoice(dt, frame);
       case 'JOURNAL':
         return this.updateJournal(dt, frame);
       default:
-        this.runner.update(dt, frame);
+        // On the training's end card, A goes home: it does not honk too.
+        this.runner.update(dt, this.training?.phase === 'done' ? withoutPresses(frame) : frame);
         if (this.training) this.updateTraining(dt, frame);
         if (this.onMap()) this.mapSelection.resetIdle(); // Just came back to the map.
+    }
+  }
+
+  /**
+   * Audio guidance (user request): what is selected in a menu is named once the child rests on it.
+   * Each change of selection (or of menu) gives a new label; the dialogue says the latest one.
+   */
+  private announce(): void {
+    const label = this.menuLabel();
+    const key = label ? `${this.state.current}|${this.state.isPaused}|${label.key}` : null;
+    if (key === this.announced) return;
+    const enteringLoading = this.state.current === 'LOADING' && !this.announced?.startsWith('LOADING|');
+    this.announced = key;
+    this.announcedTab = this.state.current === 'JOURNAL' && !this.state.isPaused ? this.garage.tab : null;
+    // Arriving at the shelf, the keeper's order speaks first: the shelf is named when the child moves.
+    if (label && label.text !== '' && !enteringLoading) this.dialogue.sayLabel(label.text);
+  }
+
+  /** The label of what is selected right now, and a key that changes with the selection. */
+  private menuLabel(): { readonly key: string; readonly text: string } | null {
+    if (this.state.isPaused) return { key: 'pause', text: MENU_WORDS.pause };
+    switch (this.state.current) {
+      case 'MISSION_MAP': {
+        const index = this.mapSelection.index;
+        const mission = index === this.trainingCard ? null : this.options.missions[index];
+        return { key: String(index), text: mission ? missionLabel(SHOPS[mission.shop].keeper, mission.shop) : MENU_WORDS.training };
+      }
+      case 'LEVEL_SELECT': {
+        const level = this.levelOptions[this.levelSelection.index] ?? DEFAULT_LEVEL;
+        return { key: String(level), text: levelLabel(level) };
+      }
+      case 'JOURNAL': {
+        const g = this.garage;
+        const index = g.selection.index;
+        const key = `${g.tab}|${index}`;
+        // A new tab (or the journal just opened) is named first; then each choice in it.
+        if (g.tab !== this.announcedTab) return { key, text: TAB_LABELS[g.tab] };
+        if (g.tab === 'colour') return { key, text: COLOUR_NAMES[g.colourOptions[index] ?? 0] ?? '' };
+        if (g.tab === 'mascot') {
+          const sticker = this.stickers.find((candidate) => candidate.id === g.stickerOptions[index]);
+          return { key, text: sticker ? friendLabel(sticker.picture.keeper) : MENU_WORDS.noMascot };
+        }
+        if (g.tab === 'friends' && g.friend) return { key, text: friendLabel(g.friend) };
+        // "My letters": the letter is already said with its word when picked.
+        return { key, text: '' };
+      }
+      case 'LOADING': {
+        const product = this.runner.levelOrder.shelf[this.runner.loadingCursor];
+        return product ? { key: String(this.runner.loadingCursor), text: productLabel(product) } : null;
+      }
+      default:
+        return null;
     }
   }
 
@@ -185,6 +250,13 @@ export class App {
   }
 
   private updateMap(dt: number, frame: InputFrame): void {
+    // Y shows or hides the credits; A and B close them too, so a child is never stuck there.
+    if (frame.pressed.y || (this.creditsOpen && (frame.pressed.a || frame.pressed.b))) {
+      this.creditsOpen = !this.creditsOpen;
+      this.audio.play('select');
+      return;
+    }
+    if (this.creditsOpen) return;
     // A picks the card shown, B opens the journal (not before the training: only one thing to do).
     const action = this.mapSelection.update(dt, frame);
     if (action === 'moved') this.audio.play('select');
@@ -218,7 +290,22 @@ export class App {
 
   private updateTraining(dt: number, frame: InputFrame): void {
     const r = this.runner;
-    const seen = { deciding: this.state.current === 'ROUTE_DECISION' && r.chosenBranch === null, forks: r.forkCount, catches: r.catchCount };
+    // The fork ahead: the end of the current road, if it is a fork.
+    const segment = r.network.segment(r.segmentId);
+    const forkAhead = segment.end.kind === 'junction' ? Math.max(0, r.network.path(r.segmentId).length - r.drive.s) : null;
+    // The parcel lying ahead on the current road, if any.
+    const parcel = r.fallenItems.find((item) => item.segmentId === r.segmentId && item.s >= r.drive.s);
+    const parcelAhead = parcel ? parcel.s - r.drive.s : null;
+    const animals = r.animalsAround;
+    const seen = {
+      deciding: this.state.current === 'ROUTE_DECISION' && r.chosenBranch === null,
+      forks: r.forkCount,
+      catches: r.catchCount,
+      forkAhead,
+      parcelAhead,
+      animalAhead: animals.ahead,
+      animalInReach: animals.inReach,
+    };
     this.playTraining(this.training!.update(dt, frame, seen));
   }
 
@@ -237,7 +324,7 @@ export class App {
           this.runner.beginFree();
           break;
         case 'placeParcel':
-          this.runner.placeParcel(GAMEPLAY.training.parcel);
+          this.runner.placeParcel(GAMEPLAY.training.parcel, GAMEPLAY.training.parcelAhead);
           break;
         case 'chooseRoad':
           this.runner.chooseAnyRoad();
@@ -370,6 +457,10 @@ export class App {
       lastDrop: r.lastDropProduct,
       offRoadWarning: r.drive.offRoad / GAMEPLAY.cargo.offRoadDropAfter,
       splashCount: r.splashCount,
+      honkCount: r.honkCount,
+      chosenBranch: r.chosenBranch,
+      catchCount: r.catchCount,
+      friendBurst: this.friendBurst,
     };
   }
 
@@ -382,6 +473,7 @@ export class App {
       level: this.level,
       missions: this.options.missions,
       mapSelection: this.mapSelection,
+      creditsOpen: this.creditsOpen,
       training: this.training,
       levelSelection: this.levelSelection,
       levelOptions: this.levelOptions,
@@ -391,7 +483,10 @@ export class App {
       journal: this.journal,
       stickers: this.stickers,
       vehicleColour: this.vehicleColour,
-      gamepadConnected: this.gamepads.connectedCount > 0,
+      device: this.devices.device,
+      held: this.frame.held,
+      gamepadConnected: this.devices.gamepadConnected,
+      gamepadLost: this.devices.gamepadLost,
       music: this.journal.music,
     };
   }
@@ -416,6 +511,8 @@ export class App {
         if (this.journal.meetFriend(event.friend) && !(event.friend in KEEPERS)) {
           this.audio.play('sparkle');
           this.dialogue.say('newFriend');
+          // Seen too (without sound): confetti around the new friend, like every addition.
+          if (event.at) this.friendBurst = { count: this.friendBurst.count + 1, at: event.at };
         }
         break;
       case 'effect':
@@ -450,9 +547,14 @@ export class App {
     }
   };
 
+  /** Esc leaves the full screen without reaching the game: pause, as Esc does in a window. */
+  private readonly onFullscreenChange = (): void => {
+    if (!document.fullscreenElement && !this.state.isPaused) this.pause();
+  };
+
   private installErrorHandling(): void {
     const fail = (error: unknown): void => {
-      console.error('[Les Petits Livreurs] unexpected error', error);
+      console.error('[Petits Livreurs] unexpected error', error);
       if (this.failed) return;
       this.failed = true;
       this.loop.stop();
@@ -517,6 +619,7 @@ export class App {
         stars: app.journal.starsFor(app.mission.id),
         starsByMission: Object.fromEntries(app.options.missions.map((m) => [m.id, app.journal.starsFor(m.id)])),
         gamepads: app.gamepads.connectedCount,
+        device: app.devices.device,
         maxLateral: VEHICLES[app.mission.vehicle].maxLateral,
         vergeLateral: VEHICLES[app.mission.vehicle].vergeLateral,
         roadHalfWidth: VEHICLES[app.mission.vehicle].roadWidth / 2,

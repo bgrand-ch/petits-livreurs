@@ -9,8 +9,13 @@ import { DRIVING } from './driving';
 export const WORLD = {
   /** Visual drop of the ground with distance from the vehicle: y −= curvature · d² (round world). */
   curvature: 0.003,
-  /** Sky-coloured haze: the far edge of the round world melts into the sky. */
-  fog: { near: 45, far: 110 },
+  /**
+   * Sky-coloured haze: the far edge of the round world melts into the sky. Past the horizon (about
+   * 45 m from the camera) only tall shapes show, and they rise fast as the vehicle comes (round
+   * world): they must come out of a thick haze, never pop up clearly (user feedback: a blue patch
+   * moving in the sky). Near: where the haze begins; far: where it is total.
+   */
+  fog: { near: 35, far: 75 },
   /**
    * Clouds on a ring around the vehicle, low enough to be seen just above the horizon by the
    * follow camera (it sees up to about 9° above it). Each drifts round slowly at its own pace.
@@ -24,7 +29,7 @@ export const WORLD = {
    * `band`: height (share of the dome) of the flat horizon band, exactly the fog colour, where far
    * fogged hills and mountains rise: they melt into it instead of showing as a pale blue patch (user feedback).
    */
-  sky: { sunAzimuth: 0.9, sunElevation: 0.32, glow: 0.45, haze: 0.35, ripple: 0.05, band: 0.14 },
+  sky: { sunAzimuth: 0.9, sunElevation: 0.32, glow: 0.35, haze: 0.12, ripple: 0.12, band: 0.08 },
   clouds: { count: 12, distance: { min: 85, max: 120 }, height: { min: 9, max: 17 }, size: { min: 0.9, max: 1.5 }, drift: { min: 0.25, max: 0.45 } },
   /** Radius of the ground disc that follows the vehicle (its edge is always below the horizon). */
   groundRadius: 140,

@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Float32BufferAttribute, type Color } from 'three';
 import type { PathSampler } from '../game/driving/RoadPath';
 import { distance, rightOf, type Vec2 } from '../game/driving/vec2';
 
@@ -12,6 +12,8 @@ export interface StripOptions {
   readonly to?: number;
   /** Distance between two cross-sections. */
   readonly step?: number;
+  /** Optional vertex colour at arc length `s` (for a material with vertex colours). */
+  readonly colourAt?: (s: number) => Color;
 }
 
 /**
@@ -27,6 +29,7 @@ export function extrudeAlongPath(path: PathSampler, options: StripOptions): Buff
 
   const positions: number[] = [];
   const indices: number[] = [];
+  const colours: number[] = [];
 
   // Three vertex strips (top, left wall, right wall), each with two vertices per cross-section.
   const strips: Array<(left: Vec2, right: Vec2) => [number[], number[]]> = [
@@ -54,6 +57,10 @@ export function extrudeAlongPath(path: PathSampler, options: StripOptions): Buff
       const rightEdge = { x: centre.x + right.x * (options.offset + half), z: centre.z + right.z * (options.offset + half) };
       const [a, b] = strip(left, rightEdge);
       positions.push(...a, ...b);
+      if (options.colourAt) {
+        const { r, g, b: blue } = options.colourAt(s);
+        colours.push(r, g, blue, r, g, blue);
+      }
       if (i > 0) {
         const p = base + (i - 1) * 2;
         const q = base + i * 2;
@@ -65,6 +72,7 @@ export function extrudeAlongPath(path: PathSampler, options: StripOptions): Buff
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  if (options.colourAt) geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;

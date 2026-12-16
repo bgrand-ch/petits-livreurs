@@ -45,8 +45,8 @@ export interface CargoStep {
  */
 export class FallingCargo {
   private items: FallenItem[] = [];
-  /** Items passed by, waiting to show up again farther on. */
-  private waiting: ProductId[] = [];
+  /** Items passed by (or put on the road), waiting to show up farther on; `ahead`: how far (m). */
+  private waiting: Array<{ readonly productId: ProductId; readonly ahead?: number }> = [];
   private cooldown = 0;
   private vergeDropDone = false;
   private nextId = 1;
@@ -81,7 +81,7 @@ export class FallingCargo {
     // A passed item shows up again ahead, as soon as the road has room for it.
     const again = this.waiting[0];
     if (again !== undefined && this.items.length === 0) {
-      const item = this.place(again, step);
+      const item = this.place(again.productId, step, again.ahead);
       if (item) {
         this.waiting.shift();
         this.items.push(item);
@@ -103,9 +103,12 @@ export class FallingCargo {
     return events;
   }
 
-  /** Puts an item on the road ahead (the training's parcel): it shows up as soon as there is room. */
-  add(productId: ProductId): void {
-    this.waiting.push(productId);
+  /**
+   * Puts an item on the road ahead (the training's parcel), `ahead` metres away if given (as far as
+   * the road allows): it shows up as soon as there is room.
+   */
+  add(productId: ProductId, ahead?: number): void {
+    this.waiting.push(ahead === undefined ? { productId } : { productId, ahead });
   }
 
   reset(): void {
@@ -126,20 +129,20 @@ export class FallingCargo {
       events.push({ type: 'fell', item });
     } else {
       // No room left on this road: it falls, and lands on the next road (never right by the truck).
-      this.waiting.push(productId);
+      this.waiting.push({ productId });
       events.push({ type: 'fell', item: { id: this.nextId++, productId, segmentId: step.segmentId, s: step.drive.s, lateral: 0 } });
     }
   }
 
   private miss(item: FallenItem, events: CargoEvent[]): void {
-    this.waiting.push(item.productId);
+    this.waiting.push({ productId: item.productId });
     events.push({ type: 'missed', item });
   }
 
   /** Where an item lands: well ahead of the truck, on the other half of the road; null if no room. */
-  private place(productId: ProductId, step: CargoStep): FallenItem | null {
+  private place(productId: ProductId, step: CargoStep, ahead: number = this.config.dropAhead): FallenItem | null {
     const reachable = step.reachable ?? step.pathLength - 1;
-    const s = Math.min(step.drive.s + this.config.dropAhead, reachable);
+    const s = Math.min(step.drive.s + ahead, reachable);
     if (s < step.drive.s + this.config.dropMinAhead) return null;
     // It rolls to the other half of the road: a little steering picks it up.
     const lateral = step.drive.lateral > 0 ? -this.config.dropLateral : this.config.dropLateral;

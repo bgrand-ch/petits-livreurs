@@ -1,4 +1,6 @@
+import type { ButtonStates } from '../input/InputActions';
 import { iconUrl } from '../art/icons';
+import type { Device } from '../config/input';
 import type { LevelId } from '../config/levels';
 import type { GameStateId } from '../game/GameState';
 import type { MissionDef } from '../game/mission/Mission';
@@ -23,6 +25,8 @@ export interface UiContext {
   /** Every mission of the village map (shown once the training is done); the last card is the training. */
   readonly missions: readonly MissionDef[];
   readonly mapSelection: MenuSelection;
+  /** The credits (for the parents) are open over the village map. */
+  readonly creditsOpen: boolean;
   /** The training being played, if any (its button prompt shows while driving). */
   readonly training: TrainingRunner | null;
   /** Level cards: the levels open for the mission picked, and the selected card. */
@@ -38,7 +42,13 @@ export interface UiContext {
   readonly stickers: readonly Sticker[];
   /** Colour currently painted on the vehicle. */
   readonly vehicleColour: string;
+  /** What the child plays with: every key shown is one of its keys. */
+  readonly device: Device;
+  /** Buttons held right now: their keys sink on screen. */
+  readonly held: ButtonStates;
   readonly gamepadConnected: boolean;
+  /** The gamepad in use was unplugged, and nothing has replaced it yet. */
+  readonly gamepadLost: boolean;
   /** The optional little tune is on. */
   readonly music: boolean;
 }
@@ -69,7 +79,7 @@ export abstract class Screen {
       this.renderedKey = null;
       return;
     }
-    const key = this.key(context);
+    const key = `${context.device}|${this.key(context)}`; // Another device: other keys to show.
     if (key === this.renderedKey) return;
     this.renderedKey = key;
     this.render(context);

@@ -24,7 +24,7 @@ function journalWith(completed: string[], storage = new MemoryStorage()): Delive
   return journal;
 }
 
-describe('Garage (three tabs: colour, mascot, friends; GDD §15.3)', () => {
+describe('Garage (tabs: colour, mascot, then album and letters once filled; GDD §15.3)', () => {
   it('starts on the colour tab and offers only the earned colours', () => {
     const garage = new Garage(journalWith(['mission-001', 'mission-003']), STICKERS);
     expect(garage.tab).toBe('colour');
@@ -52,14 +52,26 @@ describe('Garage (three tabs: colour, mascot, friends; GDD §15.3)', () => {
     expect(journal.roofSticker).toBeNull();
   });
 
+  it('shows the album and "my letters" only once they hold something', () => {
+    const empty = new Garage(journalWith(['mission-001']), STICKERS);
+    expect(empty.tabs).toEqual(['colour', 'mascot']);
+    for (let i = 0; i < 3; i++) empty.update(0.1, frame({ pressed: ['down'] }));
+    expect(empty.tab).toBe('mascot');
+  });
+
   it('has the album tab, which is only looked at; up goes back', () => {
     const journal = journalWith(['mission-001']);
+    journal.meetFriend('cow');
+    journal.meetFriend('pig');
     const garage = new Garage(journal, STICKERS);
     garage.update(0.1, frame({ pressed: ['down'] }));
     garage.update(0.1, frame({ pressed: ['down'] }));
     expect(garage.tab).toBe('friends');
-    expect(garage.selection).toBeNull();
+    // The album keeps its own order, whatever the order of the meetings.
+    const [first, second] = garage.friendOptions;
+    expect(garage.friend).toBe(first);
     garage.update(0.1, frame({ pressed: ['right'] }));
+    expect(garage.friend).toBe(second);
     expect(journal.colour).toBe(0);
     garage.update(0.1, frame({ pressed: ['up'] }));
     expect(garage.tab).toBe('mascot');

@@ -8,7 +8,7 @@ import { LINES, MAX_COUNTED, orderSentence } from '../../src/game/dialogue/lines
 import { GameState } from '../../src/game/GameState';
 import { MissionRunner, type MissionEvent } from '../../src/game/mission/MissionRunner';
 import type { MissionDef } from '../../src/game/mission/Mission';
-import { MISSION_001, MISSION_002, MISSION_003, MISSIONS, TRAINING_MISSIONS, missionSelling, tourPartner } from '../../src/game/mission/missions';
+import { MISSION_001, MISSION_002, MISSION_003, MISSION_004, MISSIONS, TRAINING_MISSIONS, missionSelling, tourPartner } from '../../src/game/mission/missions';
 import { NEUTRAL_FRAME, type InputFrame } from '../../src/input/InputActions';
 import { STEP, frame, seededRandom } from './helpers';
 import { drawOrder } from '../../src/game/mission/orders';
@@ -63,9 +63,9 @@ function driveTo(runner: MissionRunner, state: GameState, until: () => boolean, 
       if (state.current === 'ROUTE_DECISION' && runner.chosenBranch === null && Math.round(t / STEP) % 2 === 0) {
         const right = runner.correctSide!;
         const side = wrong() ? (right === 'left' ? 'right' : 'left') : right;
-        return frame({ pressed: [side === 'middle' ? 'up' : side], held: ['a'] });
+        return frame({ pressed: [side === 'middle' ? 'up' : side], held: ['up'] });
       }
-      return state.current === 'ARRIVAL' || state.current === 'DELIVERY' ? NEUTRAL_FRAME : frame({ held: ['a'] });
+      return state.current === 'ARRIVAL' || state.current === 'DELIVERY' ? NEUTRAL_FRAME : frame({ held: ['up'] });
     },
     until,
     budget,
@@ -95,6 +95,8 @@ describe.each(MISSIONS.map((m) => [m.id, m] as const))('mission data %s', (_, mi
       for (const line of order) {
         expect(mission.goods).toContain(line.productId);
         expect(shelf).toContain(line.productId);
+        // Never too many identical goods (user feedback).
+        expect(line.quantity).toBeLessThanOrEqual(bounds.maxSame);
       }
       // A full shelf of different products, with at least one not in the order (gentle "not this one").
       expect(new Set(shelf).size).toBe(SHELF.size);
@@ -129,6 +131,17 @@ describe('catalogue', () => {
 });
 
 describe('drawn orders (randomness in the goods)', () => {
+  it('brings other goods on a replay when the shop has enough of them', () => {
+    let fresher = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const previous = drawOrder([MISSION_004.goods], LEVELS[2], seededRandom(seed)).order.map((line) => line.productId);
+      const next = drawOrder([MISSION_004.goods], LEVELS[2], seededRandom(seed + 1000), previous).order.map((line) => line.productId);
+      // Six goods, two per order: the next order can always be made of goods not just ordered.
+      if (next.every((id) => !previous.includes(id))) fresher++;
+    }
+    expect(fresher).toBe(40);
+  });
+
   it('gives the same order for the same play, and other orders on replays', () => {
     const first = (): string => JSON.stringify(new MissionRunner(MISSION_002, 3, new GameState(), () => {}).levelOrder);
     expect(first()).toBe(first());
@@ -191,7 +204,7 @@ describe('MissionRunner — levels', () => {
       let t = 0;
       while (state.current !== 'DELIVERY' && t < 300) {
         if (state.current === 'ROUTE_DECISION' && runner.chosenBranch === null) runner.update(STEP, frame({ pressed: [runner.correctSide === 'right' ? 'right' : 'left'] }));
-        else runner.update(STEP, Math.round(t / STEP) % 60 === 0 ? frame({ pressed: ['x'], held: ['a'] }) : frame({ held: ['a'] }));
+        else runner.update(STEP, Math.round(t / STEP) % 60 === 0 ? frame({ pressed: ['a'], held: ['up'] }) : frame({ held: ['up'] }));
         waved = Math.max(waved, runner.wavingAnimals.length);
         t += STEP;
       }
@@ -277,7 +290,7 @@ describe('MissionRunner — Mission 001 walkthrough', () => {
     // The lion first enjoys the ice cream: no star card yet, so the scene stays visible.
     expect(runner.starVisible).toBe(false);
     const starAfter = runUntil(runner, () => NEUTRAL_FRAME, () => runner.starVisible);
-    expect(starAfter).toBeGreaterThanOrEqual(GAMEPLAY.delight.eat + GAMEPLAY.delight.joy - STEP);
+    expect(starAfter).toBeGreaterThanOrEqual(GAMEPLAY.keeperJoy - STEP);
     expect(events).toContainEqual({ type: 'effect', effect: 'star' });
 
     // Choices appear after the short celebration; B goes back to the map.
@@ -334,6 +347,23 @@ describe('MissionRunner — fork comfort', () => {
     expect(runner.branchCount).toBe(3);
     runner.update(STEP, frame({ pressed: ['up'] }));
     expect(runner.chosenBranch).toBe('middle');
+  });
+
+  it('drives with the arrows only: A honks and B does nothing on the road', () => {
+    const speedAfter = (button: 'a' | 'b' | 'up' | 'down'): number => {
+      const { runner } = atFork(MISSION_001, 1);
+      runner.update(STEP, frame({ pressed: [runner.correctSide === 'right' ? 'right' : 'left'] }));
+      const before = runner.drive.chosenSpeed;
+      for (let i = 0; i < 20; i++) runner.update(STEP, frame({ held: [button] }));
+      return runner.drive.chosenSpeed - before;
+    };
+    expect(speedAfter('up')).toBeGreaterThan(0); // also at a fork, once the road is chosen
+    expect(speedAfter('down')).toBeLessThan(0);
+    expect(speedAfter('a')).toBeCloseTo(speedAfter('b'));
+    const { runner } = atFork(MISSION_001, 1);
+    const before = runner.honkCount; // the departure toot
+    runner.update(STEP, frame({ pressed: ['a'] }));
+    expect(runner.honkCount).toBe(before + 1);
   });
 
   it('ignores up at a fork with only two roads', () => {
@@ -475,7 +505,7 @@ describe('MissionRunner — level crossing', () => {
         let held: { segmentId: string; from: number } | null = null;
         driveTo(runner, state, () => {
           const show = runner.crossing;
-          if (show && show.time > GAMEPLAY.crossing.barriersDown && runner.segmentId === show.segmentId) {
+          if (show && show.time > GAMEPLAY.crossing.barriersDown && show.time < GAMEPLAY.crossing.release && runner.segmentId === show.segmentId) {
             // During the show the truck never goes past its stop before the rails.
             expect(runner.drive.s).toBeLessThanOrEqual(show.from - GAMEPLAY.crossing.stopBefore + 0.05);
             if (!held) shows++;
@@ -488,6 +518,18 @@ describe('MissionRunner — level crossing', () => {
       }
     }
     expect(shows, 'some play meets a level crossing').toBeGreaterThan(0);
+  });
+
+  it('shows a slow train that whistles, and lifts the barriers only once it has left the road', () => {
+    const c = GAMEPLAY.crossing;
+    const speed = (2 * c.trainRun) / (c.trainTo - c.trainFrom);
+    expect(speed).toBeLessThanOrEqual(6);
+    const at = (time: number): number => -c.trainRun + speed * (time - c.trainFrom);
+    const trainTail = 4.5; // behind the locomotive's centre, wagon included (m)
+    expect(at(c.barriersLift) - trainTail).toBeGreaterThan(VEHICLES.truck.roadWidth / 2);
+    const whistles = c.cues.filter((cue) => cue.effect === 'whistle');
+    expect(whistles.length).toBeGreaterThan(0);
+    for (const cue of whistles) expect(at(cue.at), 'whistles before the road').toBeLessThan(0);
   });
 });
 
@@ -552,12 +594,12 @@ describe('MissionRunner — Mission 002 (train)', () => {
 
   it('passes the station once when A is held, then always stops: never a failure (GDD §8.4)', () => {
     const { state, runner, events } = departed();
-    const holdA = (): InputFrame => frame({ held: ['a'] });
-    runUntil(runner, holdA, () => runner.stationPasses === 1);
+    const holdUp = (): InputFrame => frame({ held: ['up'] });
+    runUntil(runner, holdUp, () => runner.stationPasses === 1);
     expect(events).toContainEqual({ type: 'say', line: 'anotherLap' });
 
     // Still holding A: the second time, the assisted stop takes over.
-    runUntil(runner, holdA, () => state.current === 'DELIVERY');
+    runUntil(runner, holdUp, () => state.current === 'DELIVERY');
     expect(state.current).toBe('DELIVERY');
     expect(runner.stationPasses).toBe(GAMEPLAY.maxStationPasses);
 
@@ -570,11 +612,11 @@ describe('MissionRunner — Mission 002 (train)', () => {
 
   it('stays exactly on its rails, even with the stick held, and whistles on X', () => {
     const { state, runner, events } = departed();
-    runner.update(STEP, frame({ pressed: ['x'] }));
+    runner.update(STEP, frame({ pressed: ['a'] }));
     expect(events).toContainEqual({ type: 'honk' });
     runUntil(
       runner,
-      (t) => frame({ held: ['a'], steer: Math.sin(t) > 0 ? 1 : -1 }),
+      (t) => frame({ held: ['up'], steer: Math.sin(t) > 0 ? 1 : -1 }),
       () => {
         expect(Math.abs(runner.drive.lateral)).toBe(0);
         return state.current === 'DELIVERY';
@@ -615,7 +657,7 @@ describe.each(FUZZ_CASES)('MissionRunner — %s level %i always completable (fuz
           runner.begin();
         }
         if (random() < 0.08) {
-          const buttons = (['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right'] as const).filter(() => random() < 0.25);
+          const buttons = (['a', 'b', 'y', 'up', 'down', 'left', 'right'] as const).filter(() => random() < 0.25);
           held = frame({ pressed: [...buttons], steer: random() < 0.5 ? random() * 2 - 1 : 0 });
         } else {
           held = { ...held, pressed: NEUTRAL_FRAME.pressed };
@@ -646,7 +688,7 @@ describe('training drive (free, endless road)', () => {
       if (state.current === 'ROUTE_DECISION' && runner.chosenBranch === null) {
         forks += 1;
         runner.update(STEP, frame({ pressed: [forks % 2 ? 'left' : 'right'] }));
-      } else runner.update(STEP, frame({ held: ['a'] }));
+      } else runner.update(STEP, frame({ held: ['up'] }));
       expect(['DRIVING', 'ROUTE_DECISION']).toContain(state.current);
       t += STEP;
     }
@@ -682,5 +724,24 @@ describe('training helpers on the drive', () => {
     runner.chooseAnyRoad();
     runUntil(runner, () => NEUTRAL_FRAME, () => runner.forkCount > 0, 60);
     expect(runner.forkCount).toBe(1);
+  });
+});
+
+describe('village behind the menu', () => {
+  it('is never under the snow, while missions keep their winter', () => {
+    let winters = 0;
+    for (const mission of MISSIONS) {
+      for (const level of VEHICLE_LEVELS[mission.vehicle]) {
+        const { state, runner } = setup(mission, level);
+        if (runner.route.currentAmbiance === 'winter') winters += 1;
+        runner.showVillage();
+        expect(runner.route.currentAmbiance, `${mission.id} level ${level}`).not.toBe('winter');
+        // The mission still starts normally from there.
+        runner.begin();
+        expect(state.current).toBe('ORDER_PRESENTATION');
+        expect(runner.network.has(runner.segmentId)).toBe(true);
+      }
+    }
+    expect(winters).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GamepadMapping } from '../../src/config/input';
-import { STANDARD_GAMEPAD_MAPPING } from '../../src/config/input';
-import { applyDeadzone, GamepadManager, type PadLike } from '../../src/input/GamepadManager';
+import { GAMEPAD_MAPPINGS, STANDARD_GAMEPAD_MAPPING } from '../../src/config/input';
+import { DeviceWatcher } from '../../src/input/DeviceWatcher';
+import { applyDeadzone, GamepadManager, padFamily, type PadLike } from '../../src/input/GamepadManager';
 import { emptyButtons, keepPresses, withoutPresses, type InputSource, type PadState } from '../../src/input/InputActions';
 import { InputMapper } from '../../src/input/InputMapper';
 import { KeyboardSource } from '../../src/input/KeyboardSource';
@@ -20,10 +21,10 @@ class StubSource implements InputSource {
 
 describe('GamepadManager', () => {
   it('maps the standard layout', () => {
-    const manager = new GamepadManager(() => [fakePad('pad', [0, 2, 14])]);
+    const manager = new GamepadManager(() => [fakePad('pad', [0, 3, 14])]);
     const state = manager.read();
     expect(state.buttons.a).toBe(true);
-    expect(state.buttons.x).toBe(true);
+    expect(state.buttons.y).toBe(true);
     expect(state.buttons.left).toBe(true);
     expect(state.buttons.b).toBe(false);
   });
@@ -43,9 +44,9 @@ describe('GamepadManager', () => {
   });
 
   it('merges two gamepads (two children, one truck)', () => {
-    const manager = new GamepadManager(() => [fakePad('big', [0]), fakePad('small', [2])]);
+    const manager = new GamepadManager(() => [fakePad('big', [0]), fakePad('small', [12])]);
     const state = manager.read();
-    expect(state.buttons.a && state.buttons.x).toBe(true);
+    expect(state.buttons.a && state.buttons.up).toBe(true);
     expect(manager.connectedCount).toBe(2);
   });
 
@@ -70,9 +71,82 @@ describe('GamepadManager', () => {
       ...STANDARD_GAMEPAD_MAPPING,
       buttons: { ...STANDARD_GAMEPAD_MAPPING.buttons, a: [1], b: [0] },
     };
-    const state = new GamepadManager(() => [fakePad('pad', [1])], swapped).read();
+    const state = new GamepadManager(() => [fakePad('pad', [1])], { ...GAMEPAD_MAPPINGS, xbox: swapped }).read();
     expect(state.buttons.a).toBe(true);
     expect(state.buttons.b).toBe(false);
+  });
+
+  it('tells the family of a pad from its id, Xbox when unknown', () => {
+    // Ids as given by Chrome, then by Firefox.
+    expect(padFamily('Xbox 360 Controller (XInput STANDARD GAMEPAD)')).toBe('xbox');
+    expect(padFamily('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')).toBe('playstation');
+    expect(padFamily('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)')).toBe('playstation');
+    expect(padFamily('054c-0ce6-DualSense Wireless Controller')).toBe('playstation');
+    expect(padFamily('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)')).toBe('nintendo');
+    expect(padFamily('57e-2009-Pro Controller')).toBe('nintendo');
+    expect(padFamily('8BitDo Pro 2 (Vendor: 2dc8 Product: 6003)')).toBe('xbox');
+    expect(padFamily('Some USB Gamepad')).toBe('xbox');
+  });
+
+  it('follows the letters printed on a Nintendo pad: A, on the right, stays "go"', () => {
+    const state = new GamepadManager(() => [fakePad('Pro Controller (Vendor: 057e Product: 2009)', [1, 2])]).read();
+    expect(state.buttons.a && state.buttons.y).toBe(true);
+    expect(state.buttons.b).toBe(false);
+  });
+});
+
+describe('DeviceWatcher', () => {
+  const setup = () => {
+    const pads = { connectedCount: 0, family: null as 'xbox' | 'playstation' | null, used: false };
+    const keyboard = { used: false };
+    return { pads, keyboard, watcher: new DeviceWatcher(pads, keyboard) };
+  };
+
+  it('starts with the keyboard, then follows the device used last', () => {
+    const { pads, keyboard, watcher } = setup();
+    watcher.update();
+    expect(watcher.device).toBe('keyboard');
+    Object.assign(pads, { connectedCount: 1, family: 'playstation' }); // plugged in: shown at once
+    watcher.update();
+    expect(watcher.device).toBe('playstation');
+    keyboard.used = true;
+    watcher.update();
+    keyboard.used = false;
+    watcher.update(); // an idle pad does not take over
+    expect(watcher.device).toBe('keyboard');
+    pads.used = true;
+    watcher.update();
+    expect(watcher.device).toBe('playstation');
+  });
+
+  it('reports the pad in use as lost, until it is back or the keyboard takes over', () => {
+    const { pads, keyboard, watcher } = setup();
+    const plug = (on: boolean): void => void Object.assign(pads, { connectedCount: on ? 1 : 0, family: on ? 'xbox' : null });
+    plug(true);
+    expect(watcher.update()).toBe(false);
+    plug(false);
+    expect(watcher.update()).toBe(true);
+    expect(watcher.update()).toBe(false);
+    expect([watcher.gamepadLost, watcher.device]).toEqual([true, 'keyboard']);
+    plug(true);
+    watcher.update();
+    expect([watcher.gamepadLost, watcher.device]).toEqual([false, 'xbox']);
+    plug(false);
+    watcher.update();
+    keyboard.used = true;
+    watcher.update();
+    expect(watcher.gamepadLost).toBe(false);
+  });
+
+  it('does not interrupt a child on the keyboard when an unused pad goes away', () => {
+    const { pads, keyboard, watcher } = setup();
+    Object.assign(pads, { connectedCount: 1, family: 'xbox' });
+    keyboard.used = true;
+    watcher.update();
+    keyboard.used = false;
+    Object.assign(pads, { connectedCount: 0, family: null });
+    expect(watcher.update()).toBe(false);
+    expect(watcher.gamepadLost).toBe(false);
   });
 });
 
@@ -139,10 +213,31 @@ describe('KeyboardSource', () => {
   it('never loses a tap shorter than one frame', () => {
     const target = new EventTarget();
     const keyboard = new KeyboardSource(target);
-    target.dispatchEvent(key('keydown', 'Enter'));
-    target.dispatchEvent(key('keyup', 'Enter'));
-    expect(keyboard.read().buttons.a).toBe(true);
-    expect(keyboard.read().buttons.a).toBe(false);
+    target.dispatchEvent(key('keydown', 'Backspace'));
+    target.dispatchEvent(key('keyup', 'Backspace'));
+    expect(keyboard.read().buttons.b).toBe(true);
+    expect(keyboard.used).toBe(true);
+    expect(keyboard.read().buttons.b).toBe(false);
+    expect(keyboard.used).toBe(false);
+    keyboard.dispose();
+  });
+
+  it('keeps the browser from acting on a game key, Alt+← (previous page) included', () => {
+    const target = new EventTarget();
+    const keyboard = new KeyboardSource(target);
+    const cancelable = (code: string, altKey = false): Event => Object.assign(new Event('keydown', { cancelable: true }), { code, altKey });
+    for (const event of [cancelable('Space'), cancelable('Backspace'), cancelable('ArrowLeft', true)]) {
+      target.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    keyboard.dispose();
+  });
+
+  it('leaves the browser shortcuts alone (Ctrl+P)', () => {
+    const target = new EventTarget();
+    const keyboard = new KeyboardSource(target);
+    target.dispatchEvent(Object.assign(key('keydown', 'KeyP'), { ctrlKey: true }));
+    expect(keyboard.read().buttons.start).toBe(false);
     keyboard.dispose();
   });
 });

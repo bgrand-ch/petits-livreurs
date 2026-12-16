@@ -6,7 +6,7 @@ import type { ModelSource } from './ModelLibrary';
 import { placeLoosely } from './cargoLayout';
 import { createProductMesh } from './products';
 import { RoofMascot } from './RoofMascot';
-import { findWheels, localBox, wheelRadius } from './vehicleParts';
+import { findWheels, localBox, roofSpot, wheelRadius } from './vehicleParts';
 import type { VehicleMotion, VehicleView } from './VehicleView';
 
 /** Cargo slots on the flat bed, as fractions of the truck's half width and length (faces +Z). */
@@ -19,8 +19,8 @@ const CARGO_SLOTS = [
 ] as const;
 /** The bed floor, as a fraction of the truck height (Kenney "truck-flat"). */
 const BED_HEIGHT = 0.42;
-/** The cab roof is the top of the model; its centre lies this far forward (fraction of half length). */
-const CAB_CENTRE = 0.42;
+/** The cab is in the front half of the van: its roof is looked for there. */
+const CAB_RANGE = [0, 1] as const;
 
 /**
  * The delivery truck (GDD §8.1): Kenney's flatbed truck, so the cargo is visible on the bed
@@ -49,7 +49,7 @@ export class TruckView implements VehicleView {
     const height = Math.max(1, box.max.y);
     this.wheels = findWheels(this.body);
     this.radius = wheelRadius(this.wheels[0], 0.3);
-    this.mascot = new RoofMascot(models, 0, height, this.halfLength * CAB_CENTRE);
+    this.mascot = new RoofMascot(models, roofSpot(this.body, CAB_RANGE), this.body.scale.x);
     this.bedHeight = height * BED_HEIGHT;
     this.cargo.position.y = this.bedHeight;
     this.body.add(this.cargo, this.mascot.root);

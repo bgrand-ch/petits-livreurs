@@ -4,7 +4,7 @@ import { PALETTE } from './palette';
 
 /**
  * Every 3D model the game loads, in one place (DRY). All come from Kenney's CC0 packs, copied
- * under `assets/models/<pack>/<name>.glb` (see assets/models/CREDITS.md). "Packs first"
+ * under `assets/models/<pack>/<name>.glb` (see docs/CREDITS.md). "Packs first"
  * (user decision 15/12/2026): the game adapts to what the packs offer, not the other way round.
  *
  * A model is scaled at load time so that one of its dimensions matches `size` (metres):
@@ -33,6 +33,9 @@ export const VEHICLE_MODELS = {
   locomotive: length('train/train-locomotive-a', 2.5),
   wagon: length('train/train-carriage-flatbed-wood', 2.6),
 } as const;
+
+/** The chick on its sponge, beside the car wash. */
+export const WASH_CHICK_MODEL = height('pets/animal-chick', 1.1);
 
 /** The training's picture on the carousel (user request: a 3D picture like the keepers): a traffic cone, as on a little driving course. */
 export const TRAINING_MODEL = height('cityroads/construction-cone', 1);
@@ -100,7 +103,6 @@ export const PRODUCT_MODELS: Readonly<Record<ProductId, ModelSpec>> = {
   pineapple: largest('food/pineapple', 0.55),
   corn: largest('food/corn', 0.5),
   tomato: largest('food/tomato', 0.45),
-  broccoli: largest('food/broccoli', 0.5),
   pumpkin: largest('food/pumpkin-basic', 0.5),
   mushroom: largest('food/mushroom', 0.45),
 };
@@ -277,7 +279,6 @@ export const MARKER_MODELS = {
 } as const;
 
 /** The vase where Madame Abeille puts her flowers after the delivery. */
-export const VASE_MODEL = largest('nature/pot_large', 0.55);
 
 /** The wooden plank fence that lines both sides of a bridge (Nature Kit). */
 export const BRIDGE_RAIL_MODEL = height('nature/fence_planks', 0.6);
@@ -347,6 +348,22 @@ export const MODEL_MATERIAL_COLOURS: Readonly<Record<string, Readonly<Record<str
   'nature/rock_largeB': { dirt: PALETTE.mountainRock },
 };
 
+/**
+ * Swatches of the building packs' colour atlas repainted in ours: their slate grey and charcoal were
+ * the only hard colours of the world. `u`, `v`: a point in the middle of the swatch (glTF: v downwards).
+ */
+export interface AtlasRepaint {
+  readonly u: number;
+  readonly v: number;
+  readonly colour: string;
+}
+export const BUILDING_REPAINTS: readonly AtlasRepaint[] = [
+  { u: 0.094, v: 0.625, colour: PALETTE.buildingTrim },
+  { u: 0.219, v: 0.625, colour: PALETTE.buildingRoof },
+];
+/** The buildings (not the trees, awnings or planters of the same packs). */
+export const isBuilding = (model: string): boolean => /^(suburban|commercial)\/building-/.test(model);
+
 export const MATERIAL_COLOURS: Readonly<Record<string, string>> = {
   grass: PALETTE.packGrass,
   leafsGreen: PALETTE.packLeaves,
@@ -381,7 +398,7 @@ export function allModelSpecs(): ModelSpec[] {
     ...Object.values(SUMMER_MODELS),
     ...Object.values(GARDEN_MODELS),
     BRIDGE_RAIL_MODEL,
-    VASE_MODEL,
+    WASH_CHICK_MODEL,
     ...Object.values(MARKER_MODELS),
     ...Object.values(MOUNTAIN_MODELS),
     ...Object.values(VILLAGE_MODELS),

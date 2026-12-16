@@ -1,13 +1,8 @@
 import {
+  ARROW_KEYS_ICON,
   ARROW_LEFT_ICON,
   ARROW_RIGHT_ICON,
-  ARROW_UP_ICON,
-  GARAGE_ICON,
-  BUTTON_A_ICON,
   CHECK_ICON,
-  BUTTON_B_ICON,
-  BUTTON_X_ICON,
-  BUTTON_Y_ICON,
   colourSwatchIcon,
   diceIcon,
   friendIcon,
@@ -17,8 +12,9 @@ import {
   MORE_TO_COME_ICON,
   NO_MASCOT_ICON,
   GAMEPAD_ICON,
+  GAMEPAD_LOST_ICON,
+  keyIcon,
   TRAINING_ICON,
-  KEY_ICONS,
   glyphIcon,
   iconUrl,
   KEEPER_ICONS,
@@ -41,32 +37,45 @@ import {
 } from '../art/icons';
 import { GAMEPLAY } from '../config/gameplay';
 import { LEVELS, type LevelConfig } from '../config/levels';
+import type { Device } from '../config/input';
 import { PALETTE } from '../config/palette';
 import { SHOPS } from '../game/catalog/catalog';
 import type { MissionDef } from '../game/mission/Mission';
 import type { OrderLine } from '../game/inventory/Inventory';
 import { FRIEND_IDS } from '../game/progression/friends';
-import { GARAGE_TABS, type GarageTab } from '../game/progression/Garage';
+import type { GarageTab } from '../game/progression/Garage';
 import type { Sticker } from '../game/progression/stickers';
 import type { TrainingAction } from '../game/training/training';
+import type { Button } from '../input/InputActions';
 import { icon, Screen, type UiContext } from './Screen';
 
 /** Player-facing texts (French). Kept to a strict minimum: the game must work without reading. */
 const TEXT = {
   oops: 'Oups ! On recommence ?',
+  credits: 'Crédits',
+  pause: 'Pause',
 } as const;
 
-/** "A gamepad or the keyboard": both pictures, no words (user feedback: the game works without reading). */
-const inputChoiceMarkup = (): string =>
-  `${icon(GAMEPAD_ICON, 'icon ink')}<span class="separator">/</span><span class="keys">${KEY_ICONS.map((key) => icon(key, 'icon ink small')).join('')}</span>`;
+/**
+ * The credits, for the parents: what the licences ask to name, and a thank you to Kenney.
+ * Same content as docs/CREDITS.md, where the details are.
+ */
+const CREDITS: ReadonlyArray<{ readonly what: string; readonly lines: readonly string[] }> = [
+  { what: 'Petits Livreurs', lines: ['Benjamin Grand. Jeu gratuit, utilisation commerciale interdite : licence PolyForm Noncommercial 1.0.0 (polyformproject.org/licenses/noncommercial/1.0.0).'] },
+  { what: 'Modèles 3D, icônes et sons d’interface', lines: ['Kenney (kenney.nl), licence CC0 1.0. Merci !'] },
+  { what: 'Moteur 3D', lines: ['three.js, © 2010-2026 three.js authors, licence MIT. Texte complet fourni avec le jeu : licenses/three.txt.'] },
+];
+
+/** A key of the device in use, drawn in relief; it sinks while the child holds it (`held-…` on the UI root). */
+const keyCap = (device: Device, button: Button, size = ''): string => icon(keyIcon(device, button), `icon key key-${button} ${size}`);
 
 /**
- * A button prompt, the one pattern of the UI design system: a pill with the gamepad button, then
+ * A button prompt, the one pattern of the UI design system: a pill with the key to press (of the device in use), then
  * the picture of what it does. Both prompts (A and B) share one size; a prompt
  * without a picture is a round pill (`solo`).
  */
-const button = (svg: string, label: string, extra = '', attributes = ''): string =>
-  `<div class="choice ${label === '' ? 'solo' : ''} ${extra}" ${attributes}>${icon(svg, 'icon button')}${label}</div>`;
+const button = (device: Device, key: Button, label: string, extra = '', attributes = ''): string =>
+  `<div class="choice ${label === '' ? 'solo' : ''} ${extra}" ${attributes}>${keyCap(device, key)}${label}</div>`;
 
 /** The row of prompts: the main action (A, the call to action) on the left, the secondary one (B) on its right. */
 const choices = (primary: string, secondary = ''): string => `<div class="choices">${primary}${secondary}</div>`;
@@ -84,7 +93,7 @@ const signFaceMarkup = (face: SignFace, size: 'icon' | 'icon big'): string => {
   const classes = ['icon', 'companion'];
   if (size === 'icon big') classes.push('big-companion');
   if (face.smallCompanion) classes.push('small-companion');
-  return `<div class="sign-face">${icon(face.main, size)}${face.companion ? icon(face.companion, classes.join(' ')) : ''}</div>`;
+  return `<div class="sign-face">${icon(face.main, face.companion ? `${size} letter` : size)}${face.companion ? icon(face.companion, classes.join(' ')) : ''}</div>`;
 };
 
 /**
@@ -117,7 +126,7 @@ export class MissionMapScreen extends Screen {
   }
   protected isVisible(c: UiContext): boolean {
     // While paused, only the pause screen shows (no screen underneath it).
-    if (c.state === 'PAUSED') return false;
+    if (c.state === 'PAUSED' || c.creditsOpen) return false;
     return c.playState === 'MISSION_MAP';
   }
   protected key(c: UiContext): string {
@@ -129,8 +138,8 @@ export class MissionMapScreen extends Screen {
     const trained = c.journal.trained;
     const count = trained ? c.missions.length + 1 : 1;
     const mission = trained ? c.missions[index] : undefined;
+    const arrow = (side: 'left' | 'right', visible: boolean): string => `<div class="carousel-arrow${visible ? '' : ' hidden'}">${keyCap(c.device, side)}</div>`;
     const pulse = c.mapSelection.idleHint ? ' pulse' : '';
-    const arrow = (svg: string, visible: boolean): string => `<div class="carousel-arrow${visible ? '' : ' hidden'}">${icon(svg, 'icon ink')}</div>`;
     const dots = count > 1 ? Array.from({ length: count }, (_, i) => `<span class="dot${i === index ? ' current' : ''}"></span>`).join('') : '';
     // A mission: its keeper, shop and vehicle. The training: a traffic cone, then the train and the van.
     const card = mission
@@ -144,12 +153,37 @@ export class MissionMapScreen extends Screen {
         </div>`;
     this.element.innerHTML = `
       <div class="carousel">
-        ${arrow(ARROW_LEFT_ICON, index > 0)}
+        ${arrow('left', index > 0)}
         ${card}
-        ${arrow(ARROW_RIGHT_ICON, index < count - 1)}
+        ${arrow('right', index < count - 1)}
       </div>
       <div class="carousel-dots">${dots}</div>
-      ${choices(button(BUTTON_A_ICON, icon(PLAY_ICON, 'icon ink'), pulse), trained ? button(BUTTON_B_ICON, icon(GARAGE_ICON, 'icon ink'), 'secondary', 'data-testid="journal-button"') : '')}`;
+      ${choices(button(c.device, 'a', icon(PLAY_ICON, 'icon ink'), pulse), trained ? button(c.device, 'b', icon(COLOUR_TAB_ICON, 'icon ink'), 'secondary', 'data-testid="journal-button"') : '')}`;
+  }
+}
+
+/**
+ * For the parents, small in the bottom left corner of the map: the key that shows or hides the
+ * credits (Y), and the one that pauses the game. On purpose small and in words: nothing there calls the child.
+ */
+export class CreditsScreen extends Screen {
+  constructor() {
+    super('credits');
+  }
+  protected isVisible(c: UiContext): boolean {
+    return c.state === 'MISSION_MAP';
+  }
+  protected key(c: UiContext): string {
+    return String(c.creditsOpen);
+  }
+  protected render(c: UiContext): void {
+    const entries = CREDITS.map(({ what, lines }) => `<dt>${what}</dt>${lines.map((line) => `<dd>${line}</dd>`).join('')}`).join('');
+    this.element.innerHTML = `
+      ${c.creditsOpen ? `<div class="panel credits-panel" data-testid="credits"><dl>${entries}</dl>${keyCap(c.device, 'b', 'tiny close-key')}</div>` : ''}
+      <div class="parent-marks">
+        <div class="corner-pill" data-testid="credits-mark">${keyCap(c.device, 'y', 'tiny')}${TEXT.credits}</div>
+        <div class="corner-pill" data-testid="pause-mark">${keyCap(c.device, 'start', 'tiny')}${TEXT.pause}</div>
+      </div>`;
   }
 }
 
@@ -179,7 +213,7 @@ export class LevelScreen extends Screen {
     this.element.innerHTML = `
       <div class="info level-mission">${icon(SHOP_ICONS[mission.shop], 'icon')}${icon(keeperIcon(mission), 'icon')}</div>
       <div class="level-cards${c.levelOptions.length > 3 ? ' many' : ''}">${cards}</div>
-      ${choices(button(BUTTON_A_ICON, icon(PLAY_ICON, 'icon ink')), button(BUTTON_B_ICON, icon(MAP_ICON, 'icon ink'), 'secondary'))}`;
+      ${choices(button(c.device, 'a', icon(PLAY_ICON, 'icon ink')), button(c.device, 'b', icon(MAP_ICON, 'icon ink'), 'secondary'))}`;
   }
 }
 
@@ -210,7 +244,7 @@ export class OrderScreen extends Screen {
       .join('');
     this.element.innerHTML = `
       <div class="order-cards">${cards}</div>
-      ${choices(button(BUTTON_A_ICON, icon(PLAY_ICON, 'icon ink'), 'pulse'), button(BUTTON_B_ICON, icon(MAP_ICON, 'icon ink'), 'secondary'))}`;
+      ${choices(button(c.device, 'a', icon(PLAY_ICON, 'icon ink'), 'pulse'), button(c.device, 'b', icon(MAP_ICON, 'icon ink'), 'secondary'))}`;
   }
 }
 
@@ -319,8 +353,11 @@ export class LoadingScreen extends Screen {
   }
 }
 
-/** Friends shown at once in the album: two rows of seven, like the other tabs. */
-const ALBUM_PAGE = 14;
+/**
+ * Choices shown at once in a journal tab: the strip scrolls with the selection. Six keep the row
+ * and its two arrows inside the card on a 16:9 screen (seven overflowed: user feedback).
+ */
+const STRIP_SIZE = 6;
 
 /** Confetti pieces: horizontal offset (vh), start delay (ms) and colour (a CSS variable of the palette). */
 const CONFETTI: ReadonlyArray<readonly [number, number, string]> = [
@@ -344,6 +381,8 @@ export class DrivingHud extends Screen {
   protected isVisible(c: UiContext): boolean {
     // While paused, only the pause screen shows (no screen underneath it).
     if (c.state === 'PAUSED') return false;
+    // The training's star card is shown alone (no fork cards under it).
+    if (c.training && (c.training.phase === 'done' || c.training.phase === 'over')) return false;
     return c.runner !== null && ['DRIVING', 'ROUTE_DECISION', 'ARRIVAL', 'DELIVERY'].includes(c.playState);
   }
   protected key(c: UiContext): string {
@@ -375,7 +414,7 @@ export class DrivingHud extends Screen {
         centre = `<div class="directions">${cards.join('')}</div>`;
       }
     } else if (c.playState === 'DELIVERY' && !r.isUnloading) {
-      centre = choices(button(BUTTON_A_ICON, icon(PRODUCT_ICONS[(stop ?? c.mission).destinationSign], 'icon'), `deliver${r.idleHint ? ' pulse' : ''}`));
+      centre = choices(button(c.device, 'a', icon(PRODUCT_ICONS[(stop ?? c.mission).destinationSign], 'icon'), `deliver${r.idleHint ? ' pulse' : ''}`));
     }
 
     // An information badge, not a button: no shadow, no border; the pack's arrow, small, links the pictures.
@@ -404,7 +443,7 @@ export class CompleteScreen extends Screen {
   }
   protected render(c: UiContext): void {
     const prompts = c.runner!.choicesVisible
-      ? `<div class="appear">${choices(button(BUTTON_A_ICON, icon(REPLAY_ICON, 'icon ink')), button(BUTTON_B_ICON, icon(MAP_ICON, 'icon ink'), 'secondary'))}</div>`
+      ? `<div class="appear">${choices(button(c.device, 'a', icon(REPLAY_ICON, 'icon ink')), button(c.device, 'b', icon(MAP_ICON, 'icon ink'), 'secondary'))}</div>`
       : '';
     let rewards = '';
     if (c.journal.starsFor(c.mission.id) === 1) {
@@ -430,6 +469,9 @@ export class CompleteScreen extends Screen {
  * there is more to discover.
  */
 export class JournalScreen extends Screen {
+  /** Tab and choice shown last time: a new choice in the same tab makes the big picture hop. */
+  private shown: { readonly tab: GarageTab; readonly choice: string } | null = null;
+
   constructor() {
     super('journal');
   }
@@ -450,75 +492,89 @@ export class JournalScreen extends Screen {
       friends: icon(FRIENDS_ICON, 'icon ink'),
       letters: icon(glyphIcon('A'), 'icon'),
     };
-    const tabBar = GARAGE_TABS.map((tab) => `<div class="tile garage-tab${g.tab === tab ? ' selected' : ''}" data-testid="garage-tab" data-tab="${tab}">${tabs[tab]}</div>`).join('');
+    const tabBar = g.tabs.map((tab) => `<div class="tile garage-tab${g.tab === tab ? ' selected' : ''}" data-testid="garage-tab" data-tab="${tab}">${tabs[tab]}</div>`).join('');
 
-    let content: string;
+    // Every tab is one row: a carousel strip of a few choices that follows the selection (user
+    // feedback: "quand il y a beaucoup, un carrousel"); one "?" at the end while more are to come.
+    let items: string[];
+    let selected: number;
+    let complete: boolean;
     if (g.tab === 'colour') {
-      const swatches = g.colourOptions.map(
+      items = g.colourOptions.map(
         (colour) => `<div class="tile choice-dot${colour === c.journal.colour ? ' selected' : ''}" data-testid="colour" data-colour="${colour}">${icon(colourSwatchIcon(PALETTE.vehicleColours[colour]!), 'icon')}</div>`,
       );
-      if (g.colourOptions.length < PALETTE.vehicleColours.length) swatches.push(more);
-      content = swatches.join('');
+      selected = g.colours.index;
+      complete = g.colourOptions.length >= PALETTE.vehicleColours.length;
     } else if (g.tab === 'mascot') {
       const roofId = c.roofSticker?.id ?? null;
-      const mascots = g.stickerOptions.map((id) => {
+      items = g.stickerOptions.map((id) => {
         const sticker = c.stickers.find((candidate) => candidate.id === id);
         const picture = sticker ? stickerIcon(sticker.picture) : NO_MASCOT_ICON;
         return `<div class="tile choice-dot${id === roofId ? ' selected' : ''}" data-testid="${sticker ? 'sticker' : 'no-sticker'}"${sticker ? ` data-sticker="${sticker.id}"` : ''}>${icon(picture, 'icon')}</div>`;
       });
-      if (g.stickerOptions.length - 1 < c.stickers.length) mascots.push(more);
-      content = mascots.join('');
+      selected = g.stickers.index;
+      complete = g.stickerOptions.length - 1 >= c.stickers.length;
     } else if (g.tab === 'letters') {
-      // My letters: those already followed to a shop, in learning order; one "?" while others are to come.
-      const letters = g.letterOptions.map(
+      // My letters: those already followed to a shop, in learning order.
+      items = g.letterOptions.map(
         (shop, i) => `<div class="tile choice-dot${i === g.letters.index ? ' selected' : ''}" data-testid="letter" data-letter="${SHOPS[shop].letter}">${icon(glyphIcon(SHOPS[shop].letter), 'icon')}</div>`,
       );
-      if (g.letterOptions.length < Object.keys(SHOPS).length) letters.push(more);
-      content = letters.join('');
+      selected = g.letters.index;
+      complete = g.letterOptions.length >= Object.keys(SHOPS).length;
     } else {
-      // The album: the friends met so far, a page of two rows following the friend picked, and
-      // one "?" on the last page while others are still to meet.
-      const met = g.friendOptions;
-      const page = Math.floor(g.friends.index / ALBUM_PAGE);
-      const shown = met.slice(page * ALBUM_PAGE, (page + 1) * ALBUM_PAGE).map((id, i) => {
-        const selected = page * ALBUM_PAGE + i === g.friends.index;
-        return `<div class="tile choice-dot${selected ? ' selected' : ''}" data-testid="friend" data-friend="${id}">${icon(friendIcon(id), 'icon')}</div>`;
-      });
-      const lastPage = (page + 1) * ALBUM_PAGE >= met.length;
-      if (lastPage && met.length < FRIEND_IDS.length && shown.length < ALBUM_PAGE) shown.push(more);
-      content = shown.join('');
+      // The album: the friends met so far.
+      items = g.friendOptions.map(
+        (id, i) => `<div class="tile choice-dot${i === g.friends.index ? ' selected' : ''}" data-testid="friend" data-friend="${id}">${icon(friendIcon(id), 'icon')}</div>`,
+      );
+      selected = g.friends.index;
+      complete = g.friendOptions.length >= FRIEND_IDS.length;
     }
-    const pick = g.tab === 'friends' ? g.friendOptions.length > 0 : g.tab === 'letters' ? g.letterOptions.length > 0 : true;
+    if (!complete) items.push(more);
+    const first = Math.max(0, Math.min(items.length - STRIP_SIZE, selected - Math.floor(STRIP_SIZE / 2)));
+    const content = items.slice(first, first + STRIP_SIZE).join('');
+    const canLeft = selected > 0;
+    const canRight = selected < items.length - (complete ? 1 : 2);
     const roof = c.roofSticker ? `<div class="roof-sticker">${icon(stickerIcon(c.roofSticker.picture), 'icon')}</div>` : '';
     // The big picture: the vehicle as decorated; in the album, the friend picked, close up.
     const friend = g.tab === 'friends' ? g.friend : null;
     const letter = g.tab === 'letters' ? g.letter : null;
+    // The colour, the mascot or the friend picked changed (not the tab): the big picture hops.
+    const choice = [c.vehicleColour, c.roofSticker?.id ?? '', friend ?? '', letter ?? ''].join('|');
+    const hop = this.shown !== null && this.shown.tab === g.tab && this.shown.choice !== choice;
+    this.shown = { tab: g.tab, choice };
     const preview = friend
       ? icon(friendIcon(friend), 'icon portrait')
       : letter
         ? `<div class="sign-face">${icon(glyphIcon(SHOPS[letter].letter), 'icon portrait')}${icon(PRODUCT_ICONS[SHOPS[letter].symbol], 'icon portrait')}</div>`
         : `${icon(truckIcon(c.vehicleColour), 'icon portrait')}${roof}`;
+    // The keys that move the selection: ↑ ↓ beside the tabs, ← → around the row; none where there is nothing more.
+    const key = (button: 'up' | 'down' | 'left' | 'right', useful: boolean): string => keyCap(c.device, button, `tiny${useful ? '' : ' unseen'}`);
+    const tabIndex = g.tabs.indexOf(g.tab);
     this.element.innerHTML = `
       <div class="panel garage">
+        <div class="garage-tab-keys">${key('up', tabIndex > 0)}${key('down', tabIndex < g.tabs.length - 1)}</div>
         <div class="garage-tabs">${tabBar}</div>
         <div class="garage-main">
-          <div class="garage-preview">${preview}</div>
+          <div class="garage-preview${hop ? ' hop' : ''}">${preview}</div>
           <div class="garage-row">
-            ${pick ? icon(ARROW_LEFT_ICON, 'icon tiny ink') : ''}<div class="garage-choices">${content}</div>${pick ? icon(ARROW_RIGHT_ICON, 'icon tiny ink') : ''}
+            ${key('left', canLeft)}<div class="garage-choices">${content}</div>${key('right', canRight)}
           </div>
         </div>
       </div>
-      ${choices(button(BUTTON_B_ICON, icon(MAP_ICON, 'icon ink'), 'secondary'))}`;
+      ${choices(button(c.device, 'b', icon(MAP_ICON, 'icon ink'), 'secondary'))}`;
   }
 }
 
-/** The training's prompt for each gesture: the button itself, or the arrows, or the parcel. */
-const TRAINING_PROMPTS: Readonly<Record<TrainingAction, () => string>> = {
-  accelerate: () => icon(BUTTON_A_ICON, 'icon big'),
-  slowDown: () => icon(BUTTON_B_ICON, 'icon big'),
-  horn: () => icon(BUTTON_X_ICON, 'icon big'),
-  steer: () => `${icon(ARROW_LEFT_ICON, 'icon ink')}${icon(ARROW_RIGHT_ICON, 'icon ink')}`,
-  fork: () => `${icon(ARROW_LEFT_ICON, 'icon ink')}${icon(ARROW_UP_ICON, 'icon ink')}${icon(ARROW_RIGHT_ICON, 'icon ink')}`,
+/** The training's prompt for each gesture: the key itself (of the device in use), or the parcel. */
+const TRAINING_PROMPTS: Readonly<Record<TrainingAction, (device: Device) => string>> = {
+  accelerate: (device) => keyCap(device, 'up', 'big'),
+  slowDown: (device) => keyCap(device, 'down', 'big'),
+  horn: (device) => keyCap(device, 'a', 'big'),
+  steer: (device) => `${keyCap(device, 'left', 'big')}${keyCap(device, 'right', 'big')}`,
+  // Two boards like those of the road sign, each with its arrow at the bottom (user feedback: bare
+  // arrows looked like the steering step just before; no middle arrow).
+  fork: () =>
+    `<div class="mini-sign">${[ARROW_LEFT_ICON, ARROW_RIGHT_ICON].map((arrow) => `<div class="sign-unit"><div class="sign-board">${icon(arrow, 'icon ink')}</div><div class="sign-post"></div></div>`).join('')}</div>`,
   pickUp: () => icon(PRODUCT_ICONS[GAMEPLAY.training.parcel], 'icon big'),
 };
 
@@ -537,15 +593,28 @@ export class TrainingScreen extends Screen {
   }
   protected key(c: UiContext): string {
     const t = c.training!;
-    return [t.stepIndex, t.phase, t.hint].join('|');
+    return [t.stepIndex, t.phase, t.hint, t.choicesVisible].join('|');
   }
   protected render(c: UiContext): void {
     const t = c.training!;
+    if (t.phase === 'done' || t.phase === 'over') {
+      // The end: the same star card as a mission's (user feedback: congratulate, no sudden jump to
+      // the menu); its button appears after the same short celebration: the house goes with the back key, as
+      // everywhere (A works too, so a child is never stuck).
+      const prompt = t.choicesVisible ? `<div class="appear">${choices(button(c.device, 'b', icon(MAP_ICON, 'icon ink'), 'secondary'))}</div>` : '';
+      this.element.innerHTML = `
+        <div class="info celebrate" data-testid="training-complete">${icon(TRAINING_ICON, 'icon portrait')}${icon(STAR_ICON, 'icon huge star-pop')}</div>
+        ${prompt}`;
+      this.element.classList.add('training-end');
+      return;
+    }
+    this.element.classList.remove('training-end');
     const step = t.step;
     const content =
-      t.phase === 'done' ? icon(STAR_ICON, 'icon big') : t.phase === 'bravo' || !step ? icon(CHECK_ICON, 'icon big') : TRAINING_PROMPTS[step.action]();
+      // A success: the tick appears growing, like every reward (the star's pop).
+      t.phase === 'bravo' || !step ? icon(CHECK_ICON, 'icon big star-pop') : TRAINING_PROMPTS[step.action](c.device);
     const dots = Array.from({ length: t.stepCount }, (_, i) => {
-      const done = i < t.stepIndex || (i === t.stepIndex && t.phase !== 'step') || t.phase === 'done';
+      const done = i < t.stepIndex || (i === t.stepIndex && t.phase !== 'step');
       return `<span class="dot${done ? ' done' : i === t.stepIndex ? ' current' : ''}"></span>`;
     }).join('');
     this.element.innerHTML = `
@@ -555,6 +624,9 @@ export class TrainingScreen extends Screen {
 }
 
 export class PauseScreen extends Screen {
+  /** Music setting shown last time: switching it with Y makes its icon hop. */
+  private shownMusic: boolean | null = null;
+
   constructor() {
     super('pause');
   }
@@ -562,7 +634,7 @@ export class PauseScreen extends Screen {
     return c.state === 'PAUSED';
   }
   protected key(c: UiContext): string {
-    return [c.gamepadConnected, c.playState, c.music, c.mission.id].join('|');
+    return [c.playState, c.music, c.mission.id].join('|');
   }
   protected render(c: UiContext): void {
     // During a mission, the pause recalls it: the keeper, the shop and the order (user request).
@@ -572,32 +644,38 @@ export class PauseScreen extends Screen {
     const reminder = inMission
       ? `<div class="info pause-mission" data-testid="pause-mission">${icon(keeperIcon(c.mission), 'icon big')}${icon(SHOP_ICONS[c.mission.shop], 'icon')}<div class="pause-order">${order}</div></div>`
       : '';
+    const switched = this.shownMusic !== null && this.shownMusic !== c.music;
+    this.shownMusic = c.music;
     this.element.innerHTML = `
       ${icon(PAUSE_ICON, 'icon ink pause-mark')}
       ${reminder}
-      ${c.gamepadConnected ? choices(button(BUTTON_A_ICON, icon(PLAY_ICON, 'icon ink')), c.playState === 'MISSION_MAP' ? '' : button(BUTTON_B_ICON, icon(MAP_ICON, 'icon ink'), 'secondary')) : `<div class="input-choice">${inputChoiceMarkup()}</div>`}
-      ${c.gamepadConnected ? `<div class="choices">${button(BUTTON_Y_ICON, icon(c.music ? MUSIC_ON_ICON : MUSIC_OFF_ICON, 'icon ink'), 'secondary', 'data-testid="music-toggle"')}</div>` : ''}`;
+      ${choices(button(c.device, 'a', icon(PLAY_ICON, 'icon ink')), c.playState === 'MISSION_MAP' ? '' : button(c.device, 'b', icon(MAP_ICON, 'icon ink'), 'secondary'))}
+      ${choices(button(c.device, 'y', icon(c.music ? MUSIC_ON_ICON : MUSIC_OFF_ICON, `icon ink${switched ? ' hop' : ''}`), 'secondary', 'data-testid="music-toggle"'))}`;
   }
 }
 
-/** Small corner hint when no gamepad is detected (GDD §9.2): a gamepad or the arrow keys, in pictures. */
+/**
+ * Bottom right corner, in pictures: "a gamepad or the arrow keys". On the village map while no
+ * gamepad is there (GDD §9.2); anywhere, with a crossed gamepad, when the one in use was unplugged.
+ */
 export class GamepadHint extends Screen {
   constructor() {
-    super('gamepad-hint');
+    super('gamepad-hint corner-pill');
+    this.element.dataset['testid'] = 'gamepad-hint';
   }
   protected isVisible(c: UiContext): boolean {
-    return !c.gamepadConnected;
+    return c.gamepadLost || (!c.gamepadConnected && c.state === 'MISSION_MAP');
   }
-  protected key(): string {
-    return 'static';
+  protected key(c: UiContext): string {
+    return String(c.gamepadLost);
   }
-  protected render(): void {
-    this.element.innerHTML = inputChoiceMarkup();
-    this.element.dataset['testid'] = 'gamepad-hint';
+  protected render(c: UiContext): void {
+    this.element.dataset['lost'] = String(c.gamepadLost);
+    this.element.innerHTML = `${icon(c.gamepadLost ? GAMEPAD_LOST_ICON : GAMEPAD_ICON, 'icon tiny ink')}<span class="separator">/</span>${icon(ARROW_KEYS_ICON, 'icon tiny ink')}`;
   }
 }
 
 /** Friendly full-screen message after an unexpected error: never a technical error page. */
-export function errorScreenMarkup(): string {
-  return `<div class="screen error visible">${icon(truckIcon(PALETTE.vehicleColours[0]), 'icon huge')}<p>${TEXT.oops}</p>${choices(button(BUTTON_A_ICON, ''))}</div>`;
+export function errorScreenMarkup(device: Device): string {
+  return `<div class="screen error visible">${icon(truckIcon(PALETTE.vehicleColours[0]), 'icon huge')}<p>${TEXT.oops}</p>${choices(button(device, 'a', ''))}</div>`;
 }

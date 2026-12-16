@@ -29,17 +29,22 @@ export interface LevelConfig {
    */
   readonly orderSize: { readonly min: number; readonly max: number };
   readonly kinds: { readonly min: number; readonly max: number };
+  /**
+   * Most items of one same product in an order (user feedback: from level 2, not too many identical
+   * goods). Three at the digits levels, so the digits still go beyond 2.
+   */
+  readonly maxSame: number;
   /** Two clients in one trip: the child loads both orders and chooses who to serve first. */
   readonly tour: boolean;
 }
 
 export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = {
-  1: { hintsFromStart: true, signStyle: 'picture', orderStyle: 'pictures', orderSize: { min: 1, max: 2 }, kinds: { min: 1, max: 1 }, tour: false },
-  2: { hintsFromStart: false, signStyle: 'picture', orderStyle: 'pictures', orderSize: { min: 2, max: 4 }, kinds: { min: 1, max: 2 }, tour: false },
-  3: { hintsFromStart: false, signStyle: 'picture', orderStyle: 'dots', orderSize: { min: 2, max: 4 }, kinds: { min: 1, max: 2 }, tour: false },
-  4: { hintsFromStart: false, signStyle: 'picture', orderStyle: 'digits', orderSize: { min: 3, max: 5 }, kinds: { min: 2, max: 2 }, tour: false },
-  5: { hintsFromStart: false, signStyle: 'letter', orderStyle: 'digits', orderSize: { min: 3, max: 5 }, kinds: { min: 2, max: 2 }, tour: false },
-  6: { hintsFromStart: false, signStyle: 'letter', orderStyle: 'digits', orderSize: { min: 1, max: 3 }, kinds: { min: 1, max: 1 }, tour: true },
+  1: { hintsFromStart: true, signStyle: 'picture', orderStyle: 'pictures', orderSize: { min: 1, max: 2 }, kinds: { min: 1, max: 1 }, maxSame: 2, tour: false },
+  2: { hintsFromStart: false, signStyle: 'picture', orderStyle: 'pictures', orderSize: { min: 2, max: 4 }, kinds: { min: 2, max: 2 }, maxSame: 2, tour: false },
+  3: { hintsFromStart: false, signStyle: 'picture', orderStyle: 'dots', orderSize: { min: 2, max: 4 }, kinds: { min: 2, max: 2 }, maxSame: 2, tour: false },
+  4: { hintsFromStart: false, signStyle: 'picture', orderStyle: 'digits', orderSize: { min: 3, max: 5 }, kinds: { min: 2, max: 2 }, maxSame: 3, tour: false },
+  5: { hintsFromStart: false, signStyle: 'letter', orderStyle: 'digits', orderSize: { min: 3, max: 5 }, kinds: { min: 2, max: 2 }, maxSame: 3, tour: false },
+  6: { hintsFromStart: false, signStyle: 'letter', orderStyle: 'digits', orderSize: { min: 1, max: 3 }, kinds: { min: 1, max: 2 }, maxSame: 2, tour: true },
 };
 
 export const DEFAULT_LEVEL: LevelId = 1;

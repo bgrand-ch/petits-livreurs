@@ -61,10 +61,18 @@ export class Garage {
     return this.activeTab;
   }
 
-  /** Selection of the tab in use (the album: none until a friend has been met). */
-  get selection(): MenuSelection | null {
-    if (this.activeTab === 'friends') return this.friendOptions.length > 0 ? this.friends : null;
-    if (this.activeTab === 'letters') return this.letterOptions.length > 0 ? this.letters : null;
+  /**
+   * The tabs shown: the album and "my letters" appear once they hold something (user feedback: an
+   * empty page with a "?" means nothing to a child).
+   */
+  get tabs(): readonly GarageTab[] {
+    return GARAGE_TABS.filter((tab) => (tab === 'friends' ? this.friendOptions.length > 0 : tab === 'letters' ? this.letterOptions.length > 0 : true));
+  }
+
+  /** Selection of the tab in use. */
+  get selection(): MenuSelection {
+    if (this.activeTab === 'friends') return this.friends;
+    if (this.activeTab === 'letters') return this.letters;
     return this.activeTab === 'colour' ? this.colours : this.stickers;
   }
 
@@ -72,15 +80,16 @@ export class Garage {
     if (frame.pressed.a) return 'confirm';
     if (frame.pressed.b) return 'back';
     const step = frame.pressed.up ? -1 : frame.pressed.down ? 1 : 0;
-    const tab = GARAGE_TABS[Math.min(GARAGE_TABS.length - 1, Math.max(0, GARAGE_TABS.indexOf(this.activeTab) + step))]!;
+    const tabs = this.tabs;
+    const tab = tabs[Math.min(tabs.length - 1, Math.max(0, tabs.indexOf(this.activeTab) + step))]!;
     if (step !== 0) {
       // Every tab is one row: up and down only change tabs, and stop at the first and the last.
       if (tab === this.activeTab) return null;
       this.activeTab = tab;
-      this.selection?.resetIdle();
+      this.selection.resetIdle();
       return 'moved';
     }
-    const action = this.selection?.update(dt, frame) ?? null;
+    const action = this.selection.update(dt, frame);
     if (action === 'moved') {
       if (this.activeTab === 'mascot') this.journal.chooseRoofSticker(this.stickerOptions[this.stickers.index] ?? null);
       else if (this.activeTab === 'colour') this.journal.chooseColour(this.colourOptions[this.colours.index] ?? 0);

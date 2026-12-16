@@ -48,7 +48,6 @@ export const PRODUCTS = {
   // Marchand de légumes
   corn: { id: 'corn', name: 'Maïs', one: 'un épi de maïs', many: 'épis de maïs' },
   tomato: { id: 'tomato', name: 'Tomate', one: 'une tomate', many: 'tomates' },
-  broccoli: { id: 'broccoli', name: 'Brocoli', one: 'un brocoli', many: 'brocolis' },
   pumpkin: { id: 'pumpkin', name: 'Citrouille', one: 'une citrouille', many: 'citrouilles' },
   mushroom: { id: 'mushroom', name: 'Champignon', one: 'un champignon', many: 'champignons' },
 } as const satisfies Record<string, { id: string; name: string; one: string; many: string }>;
@@ -95,22 +94,19 @@ export interface Shop {
    */
   readonly letter: string;
   readonly letterWord: string;
-  /** How the keeper enjoys the delivery (user request "livraison vivante"): eats it, puts the flowers in a vase or plays with it. */
-  readonly delight: Delight;
 }
 
-export type Delight = 'eat' | 'arrange' | 'play';
 
 export const SHOPS = {
-  glacier: { id: 'glacier', name: 'Le glacier', keeper: 'lion', symbol: 'iceCream', letter: 'G', letterWord: 'glace', delight: 'eat' },
-  market: { id: 'market', name: 'Le marché', keeper: 'giraffe', symbol: 'apple', letter: 'P', letterWord: 'pomme', delight: 'eat' },
-  confiserie: { id: 'confiserie', name: 'La confiserie', keeper: 'rabbit', symbol: 'lollipop', letter: 'S', letterWord: 'sucette', delight: 'eat' },
-  bakery: { id: 'bakery', name: 'La boulangerie', keeper: 'fox', symbol: 'croissant', letter: 'C', letterWord: 'croissant', delight: 'eat' },
-  florist: { id: 'florist', name: 'Le fleuriste', keeper: 'bee', symbol: 'redFlower', letter: 'F', letterWord: 'fleur', delight: 'arrange' },
-  toyShop: { id: 'toyShop', name: 'Le magasin de jouets', keeper: 'panda', symbol: 'tractor', letter: 'T', letterWord: 'tracteur', delight: 'play' },
-  fruitStand: { id: 'fruitStand', name: 'Le marchand de fruits', keeper: 'monkey', symbol: 'banana', letter: 'B', letterWord: 'banane', delight: 'eat' },
-  greengrocer: { id: 'greengrocer', name: 'Le marchand de légumes', keeper: 'caterpillar', symbol: 'corn', letter: 'M', letterWord: 'maïs', delight: 'eat' },
-} as const satisfies Record<string, { id: string; name: string; keeper: KeeperId; symbol: SymbolId; letter: string; letterWord: string; delight: Delight }>;
+  glacier: { id: 'glacier', name: 'Le glacier', keeper: 'lion', symbol: 'iceCream', letter: 'G', letterWord: 'glace' },
+  market: { id: 'market', name: 'Le marché', keeper: 'giraffe', symbol: 'apple', letter: 'P', letterWord: 'pomme' },
+  confiserie: { id: 'confiserie', name: 'La confiserie', keeper: 'rabbit', symbol: 'lollipop', letter: 'S', letterWord: 'sucette' },
+  bakery: { id: 'bakery', name: 'La boulangerie', keeper: 'fox', symbol: 'croissant', letter: 'C', letterWord: 'croissant' },
+  florist: { id: 'florist', name: 'Le fleuriste', keeper: 'bee', symbol: 'redFlower', letter: 'F', letterWord: 'fleur' },
+  toyShop: { id: 'toyShop', name: 'Le magasin de jouets', keeper: 'panda', symbol: 'tractor', letter: 'T', letterWord: 'tracteur' },
+  fruitStand: { id: 'fruitStand', name: 'Le marchand de fruits', keeper: 'monkey', symbol: 'banana', letter: 'B', letterWord: 'banane' },
+  greengrocer: { id: 'greengrocer', name: 'Le marchand de légumes', keeper: 'caterpillar', symbol: 'corn', letter: 'M', letterWord: 'maïs' },
+} as const satisfies Record<string, { id: string; name: string; keeper: KeeperId; symbol: SymbolId; letter: string; letterWord: string }>;
 
 export type ShopId = keyof typeof SHOPS;
 export const SHOP_IDS = Object.keys(SHOPS) as ShopId[];

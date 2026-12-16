@@ -27,6 +27,13 @@ export interface TrainingObservation {
   /** Forks passed so far, and fallen items picked up so far. */
   readonly forks: number;
   readonly catches: number;
+  /** Metres to the next fork when one is on the road ahead, else null. */
+  readonly forkAhead: number | null;
+  /** Metres to the parcel lying on the road ahead, else null. */
+  readonly parcelAhead: number | null;
+  /** Metres to the nearest friendly animal ahead, else null; and whether one is close enough to hear the horn. */
+  readonly animalAhead: number | null;
+  readonly animalInReach: boolean;
 }
 
 export type TrainingPhase = 'step' | 'bravo' | 'done' | 'over';
@@ -43,6 +50,8 @@ export class TrainingRunner {
   private progress = 0;
   private timer = 0;
   private decidingTime = 0;
+  /** The parcel of the next step is already on the road (put there during the tick). */
+  private parcelPlaced = false;
   private baseline: { forks: number; catches: number } | null = null;
 
   constructor(
@@ -68,6 +77,10 @@ export class TrainingRunner {
   /** The vehicle of the current part. */
   get vehicle(): VehicleId {
     return this.steps[Math.min(this.index, this.steps.length - 1)]!.vehicle;
+  }
+  /** The star card's button shows (after the same short celebration as a mission's). */
+  get choicesVisible(): boolean {
+    return this.phaseNow === 'done' && this.timer <= 0;
   }
   /** The asked button pulses gently (help) when nothing happens for a while (GDD §3.5). */
   get hint(): boolean {
@@ -103,13 +116,20 @@ export class TrainingRunner {
       case 'step':
         this.updateStep(dt, frame, seen, events);
         break;
-      case 'bravo':
+      case 'bravo': {
+        // The tick stays until the next goal on the road is near (user request, the whole training),
+        // or after a while anyway: nothing ever blocks.
         this.timer -= dt;
-        if (this.timer <= 0) this.next(events);
+        this.time += dt;
+        const goal = goalAhead(this.steps[this.index + 1], seen);
+        const ready = goal === undefined || (goal !== null && goal <= this.config.goalApproach) || this.time >= this.config.longestBravo;
+        if (this.timer <= 0 && ready) this.next(events);
         break;
+      }
       case 'done':
-        this.timer -= dt;
-        if (this.timer <= 0) {
+        // The star card stays, like at the end of a mission; once its button shows, A (or B) goes on.
+        this.timer = Math.max(0, this.timer - dt);
+        if (this.timer <= 0 && (frame.pressed.a || frame.pressed.b)) {
           this.phaseNow = 'over';
           events.push({ type: 'finished' });
         }
@@ -126,12 +146,10 @@ export class TrainingRunner {
       // A parcel picked up already has its own "bravo" (the cargo line): no second one.
       if (step.action !== 'pickUp') events.push({ type: 'say', line: 'trainingGood' });
       events.push({ type: 'effect', effect: 'validate' });
-      this.phaseNow = 'bravo';
-      this.timer = this.config.between;
+      this.enterBravo(this.config.between, events);
     } else if (step.action !== 'fork' && this.time >= this.config.autoPassAfter) {
       // Nothing happened: the step passes quietly (no "bravo" for what was not done).
-      this.phaseNow = 'bravo';
-      this.timer = this.config.between / 2;
+      this.enterBravo(this.config.between / 2, events);
     }
   }
 
@@ -139,13 +157,14 @@ export class TrainingRunner {
     const baseline = this.baseline!;
     switch (step.action) {
       case 'accelerate':
-        if (frame.held.a || frame.held.up) this.progress += dt;
+        if (frame.held.up) this.progress += dt;
         return this.progress >= this.config.holdToPass;
       case 'slowDown':
-        if (frame.held.b || frame.held.down) this.progress += dt;
+        if (frame.held.down) this.progress += dt;
         return this.progress >= this.config.holdToPass;
       case 'horn':
-        return frame.pressed.x;
+        // The horn counts when an animal is close enough to hop (or when none is in sight: never blocks).
+        return frame.pressed.a && (seen.animalInReach || seen.animalAhead === null);
       case 'steer':
         if (frame.steer !== 0) this.progress += dt;
         return this.progress >= this.config.steerToPass;
@@ -171,6 +190,17 @@ export class TrainingRunner {
     events.push(...this.stepEvents());
   }
 
+  /** A success (or a step passed by itself): the tick shows; the next step's goal is put on the road. */
+  private enterBravo(seconds: number, events: TrainingEvent[]): void {
+    this.phaseNow = 'bravo';
+    this.timer = seconds;
+    this.time = 0;
+    if (this.steps[this.index + 1]?.action === 'pickUp') {
+      events.push({ type: 'placeParcel' });
+      this.parcelPlaced = true;
+    }
+  }
+
   private enterStep(): void {
     this.phaseNow = 'step';
     this.time = 0;
@@ -181,7 +211,19 @@ export class TrainingRunner {
   private stepEvents(): TrainingEvent[] {
     const step = this.steps[this.index]!;
     const events: TrainingEvent[] = [{ type: 'say', line: step.line }];
-    if (step.action === 'pickUp') events.push({ type: 'placeParcel' });
+    if (step.action === 'pickUp' && !this.parcelPlaced) events.push({ type: 'placeParcel' });
+    this.parcelPlaced = false;
     return events;
   }
+}
+
+/**
+ * How far the goal of `step` lies on the road: metres, null while it is not in sight, undefined
+ * when the step has no goal on the road (a button to press).
+ */
+function goalAhead(step: TrainingStep | undefined, seen: TrainingObservation): number | null | undefined {
+  if (step?.action === 'fork') return seen.forkAhead;
+  if (step?.action === 'pickUp') return seen.parcelAhead;
+  if (step?.action === 'horn') return seen.animalAhead;
+  return undefined;
 }

@@ -21,6 +21,8 @@ const POST_RADIUS = 0.12;
 const POST_HEIGHT = BOARD_HEIGHT + 0.6;
 /** Gameplay hint pulse: slow and soft (period ≥ 2 s, GDD §31). */
 const HINT_PERIOD = 2.4;
+/** The chosen board rises (m) and grows a hair, over the 400 ms of a menu's selected tile. */
+const CHOSEN = { lift: 0.25, scale: 1.08, duration: 0.4 };
 
 /**
  * Fork sign beside the road, at the fork: one large picture board per branch, in the same
@@ -30,6 +32,8 @@ const HINT_PERIOD = 2.4;
 export class SignView {
   readonly root = new Group();
   private readonly boards = new Map<Side, MeshLambertMaterial>();
+  /** Each board and how far it has risen (0–1): the chosen one rises like a selected tile. */
+  private readonly lifts = new Map<Side, { readonly board: Group; rise: number }>();
   private readonly textures: CanvasTexture[] = [];
   private readonly geometries: BufferGeometry[] = [];
   private hintTime = 0;
@@ -56,6 +60,7 @@ export class SignView {
       board.position.set(x, BOARD_HEIGHT, -(POST_RADIUS + SIGN_BOARD_DEPTH / 2));
       board.rotation.y = Math.PI;
       this.root.add(board);
+      this.lifts.set(branch.side, { board, rise: 0 });
       const post = new Mesh(postGeometry, materials.get(PALETTE.signPost));
       post.position.set(x, POST_HEIGHT / 2, 0);
       post.castShadow = true;
@@ -66,11 +71,21 @@ export class SignView {
     this.root.rotation.y = pose.heading;
   }
 
-  /** Gently pulses the board on `side`, or none. */
-  update(dt: number, hintSide: Side | null): void {
+  /**
+   * Gently pulses the board on `hintSide`, or none; the board of `chosenSide` rises a little and
+   * grows a hair, like the selected tile of a menu (the same selection everywhere, 400 ms).
+   */
+  update(dt: number, hintSide: Side | null, chosenSide: Side | null = null): void {
     this.hintTime = hintSide ? this.hintTime + dt : 0;
     for (const [side, material] of this.boards) {
       material.emissiveIntensity = side === hintSide ? 0.25 * (1 - Math.cos((2 * Math.PI * this.hintTime) / HINT_PERIOD)) : 0;
+    }
+    for (const [side, lift] of this.lifts) {
+      const target = side === chosenSide ? 1 : 0;
+      lift.rise = target > lift.rise ? Math.min(target, lift.rise + dt / CHOSEN.duration) : Math.max(target, lift.rise - dt / CHOSEN.duration);
+      const eased = lift.rise * lift.rise * (3 - 2 * lift.rise);
+      lift.board.position.y = BOARD_HEIGHT + CHOSEN.lift * eased;
+      lift.board.scale.setScalar(1 + (CHOSEN.scale - 1) * eased);
     }
   }
 

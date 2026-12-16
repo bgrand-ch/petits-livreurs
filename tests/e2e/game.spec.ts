@@ -22,6 +22,21 @@ test('boots on the mission map with a WebGL scene and a clean console', async ({
   expect(problems).toEqual([]);
 });
 
+test('the credits open and close from the map, and never trap the child', async ({ page }) => {
+  await page.goto('/');
+  await waitForState(page, 'MISSION_MAP');
+  const credits = page.getByTestId('credits');
+  await expect(credits).toHaveCount(0);
+  await pressUntil(page, PAD.Y, () => document.querySelector('[data-testid="credits"]') !== null);
+  await expect(credits).toContainText('three.js');
+  await expect(credits.locator('.close-key')).toBeVisible();
+  await page.waitForTimeout(600);
+  await shot(page, '50-credits');
+  await pressUntil(page, PAD.A, () => document.querySelector('[data-testid="credits"]') === null); // closes the credits, without starting the mission behind
+  await expect(credits).toHaveCount(0);
+  expect((await snapshot(page)).state).toBe('MISSION_MAP');
+});
+
 test('Mission 001 is fully playable with a gamepad, mistakes included', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watchConsole(page);
@@ -78,11 +93,11 @@ test('Mission 001 is fully playable with a gamepad, mistakes included', async ({
   await page.waitForTimeout(300);
   await shot(page, '23-animal-waves');
 
-  // Right way, accelerating with A.
+  // Right way, accelerating with ↑.
   await chooseAtFork(page, 'right');
-  await hold(page, PAD.A, true);
+  await hold(page, PAD.UP, true);
   await waitForState(page, 'ARRIVAL');
-  await hold(page, PAD.A, false);
+  await hold(page, PAD.UP, false);
   await waitForState(page, 'DELIVERY');
   await page.waitForTimeout(800);
   await shot(page, '08-arrival');
@@ -106,7 +121,7 @@ test('Mission 001 is fully playable with a gamepad, mistakes included', async ({
   expect(problems).toEqual([]);
 });
 
-test('keyboard fallback drives safely, and pause freezes then restores the exact state', async ({ page }) => {
+test('the keyboard plays a mission with its own keys shown, and pause freezes then restores the exact state', async ({ page }) => {
   // Human-like key taps: held for a few frames, with a gap before the next one.
   const tap = async (key: string): Promise<void> => {
     await page.keyboard.press(key, { delay: 80 });
@@ -124,10 +139,12 @@ test('keyboard fallback drives safely, and pause freezes then restores the exact
   await waitForState(page, 'MISSION_MAP');
   await tapUntil('ArrowRight', () => window.__PETITS_LIVREURS__.selectedMission === 1);
   await page.waitForTimeout(600); // The carousel glides to the next card.
-  await tapUntil('Enter', () => window.__PETITS_LIVREURS__.state === 'LEVEL_SELECT');
-  await tapUntil('Enter', () => window.__PETITS_LIVREURS__.state === 'ORDER_PRESENTATION');
-  await tapUntil('Enter', () => window.__PETITS_LIVREURS__.state === 'LOADING');
-  // Load this play's drawn order with the arrow keys and Enter.
+  await tapUntil('Space', () => window.__PETITS_LIVREURS__.state === 'LEVEL_SELECT');
+  expect((await snapshot(page)).device).toBe('keyboard');
+  await expect(page.locator('.screen.level .choice .icon.key').first()).toHaveAttribute('src', '/icons/keys/keyboard/a.svg');
+  await tapUntil('Space', () => window.__PETITS_LIVREURS__.state === 'ORDER_PRESENTATION');
+  await tapUntil('Space', () => window.__PETITS_LIVREURS__.state === 'LOADING');
+  // Load this play's drawn order with the arrow keys and the space bar.
   const drawn = await snapshot(page);
   let total = 0;
   for (const line of drawn.order) {
@@ -139,7 +156,7 @@ test('keyboard fallback drives safely, and pause freezes then restores the exact
     for (let i = 0; i < line.quantity; i++) {
       total += 1;
       const want = total;
-      await tapUntil('Enter', (n) => window.__PETITS_LIVREURS__.loaded >= n || window.__PETITS_LIVREURS__.state === 'DRIVING', want);
+      await tapUntil('Space', (n) => window.__PETITS_LIVREURS__.loaded >= n || window.__PETITS_LIVREURS__.state === 'DRIVING', want);
     }
   }
   await waitForState(page, 'DRIVING');
@@ -171,6 +188,7 @@ test('unplugging the gamepad pauses the game, plugging it back lets the child re
   await waitForState(page, 'PAUSED');
   expect((await snapshot(page)).gamepads).toBe(0);
   await expect(page.getByTestId('gamepad-hint')).toBeVisible();
+  await expect(page.getByTestId('gamepad-hint')).toHaveAttribute('data-lost', 'true');
 
   await page.evaluate(() => window.__testPad.plug(true));
   await pressUntil(page, PAD.START, () => window.__PETITS_LIVREURS__.state === 'LEVEL_SELECT');
@@ -205,15 +223,15 @@ test('Mission 002: the train passes its station once, comes back, and delivers t
 
   // Tchou tchou! The train leaves on its own once loaded.
   await waitForState(page, 'DRIVING', 30_000);
-  await press(page, PAD.X); // Whistle.
+  await press(page, PAD.A); // Whistle.
   await page.waitForTimeout(2500);
   await shot(page, '13-train-driving');
   await expectOnRoad(page);
 
-  // Holding A through the station: one extra lap, then the assisted stop.
-  await hold(page, PAD.A, true);
+  // Holding ↑ through the station: one extra lap, then the assisted stop.
+  await hold(page, PAD.UP, true);
   await page.waitForFunction(() => window.__PETITS_LIVREURS__.stationPasses === 1, null, { timeout: 90_000 });
-  await hold(page, PAD.A, false);
+  await hold(page, PAD.UP, false);
   await waitForState(page, 'DELIVERY', 90_000);
   await page.waitForTimeout(800);
   await shot(page, '14-station');
@@ -276,9 +294,9 @@ test('Mission 003 at level 5: letters, digits, two three-way forks, then a stick
 
   // Second fork: the same sign again.
   await chooseAtFork(page, 'right');
-  await hold(page, PAD.A, true);
+  await hold(page, PAD.UP, true);
   await waitForState(page, 'ARRIVAL', 90_000);
-  await hold(page, PAD.A, false);
+  await hold(page, PAD.UP, false);
   await waitForState(page, 'DELIVERY');
 
   await pressUntil(page, PAD.A, () => window.__PETITS_LIVREURS__.state !== 'DELIVERY' || window.__PETITS_LIVREURS__.delivered > 0);
@@ -372,9 +390,9 @@ test('Level 6: a tour of two clients, the child chooses who comes first, then dr
   expect(chosen.detours).toBe(0);
 
   // First client: only their part comes out, then the van drives on.
-  await hold(page, PAD.A, true);
+  await hold(page, PAD.UP, true);
   await waitForState(page, 'ARRIVAL', 90_000);
-  await hold(page, PAD.A, false);
+  await hold(page, PAD.UP, false);
   await waitForState(page, 'DELIVERY');
   await page.waitForTimeout(600);
   await shot(page, '39-tour-first-shop');
@@ -390,9 +408,9 @@ test('Level 6: a tour of two clients, the child chooses who comes first, then dr
 
   // Second client, at the end of its own fork.
   await chooseAtFork(page, 'right');
-  await hold(page, PAD.A, true);
+  await hold(page, PAD.UP, true);
   await waitForState(page, 'ARRIVAL', 90_000);
-  await hold(page, PAD.A, false);
+  await hold(page, PAD.UP, false);
   await waitForState(page, 'DELIVERY');
   await pressUntil(page, PAD.A, (n) => window.__PETITS_LIVREURS__.state !== 'DELIVERY' || window.__PETITS_LIVREURS__.delivered > n, firstPart);
   await waitForState(page, 'MISSION_COMPLETE');

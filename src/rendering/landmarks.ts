@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, OctahedronGeometry, SphereGeometry, Vector2, Vector3, type Object3D } from 'three';
+import { BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, OctahedronGeometry, Raycaster, SphereGeometry, Vector2, Vector3, type Object3D } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRIVING } from '../config/driving';
@@ -12,7 +12,7 @@ import type { Hazard, Landmark } from '../game/navigation/RoadNetwork';
 import type { MaterialLibrary } from './materials';
 import type { ModelSource } from './ModelLibrary';
 import { localBox } from './vehicleParts';
-import { BRIDGE_RAIL_MODEL, MOUNTAIN_MODELS, VEHICLE_MODELS } from '../config/models';
+import { BRIDGE_RAIL_MODEL, MOUNTAIN_MODELS, VEHICLE_MODELS, WASH_CHICK_MODEL } from '../config/models';
 import { waterMaterial } from './water';
 
 // Tunnel: a grassy hill with a stone arch, high enough for the follow camera (4.6 m up).
@@ -31,6 +31,12 @@ const MOUNTAIN = {
   rocks: [[0.22, 1, 1, 0.3], [0.5, -1, 1.2, 1.4], [0.75, 1, 0.9, 2.2], [0.3, -1, 0.8, 4.1], [0.62, 1, 1.1, 5]] as const,
   /** Pines on top: position along (0–1), side offset (m). */
   pines: [[0.42, 1.4], [0.58, -1.2]] as const,
+  /**
+   * A pine stands on the lowest rock round its trunk (`pineFoot`: radius looked at, m) and sinks in
+   * just a little: deeper, its foot came out through the far side of a ridge (user feedback).
+   */
+  pineFoot: 0.3,
+  pineSink: 0.1,
 };
 const ARCH_STEPS = 14;
 /** Stone rim around the tunnel opening, as a factor of the opening size. */
@@ -56,7 +62,7 @@ export interface Built {
 
 export function buildLandmark(landmark: Landmark, path: PathSampler, materials: MaterialLibrary, models: ModelSource, roadTop: number): Built {
   if (landmark.kind === 'tunnel') return buildTunnel(landmark, path, materials, models);
-  if (landmark.kind === 'wash') return buildWash(landmark, path, materials);
+  if (landmark.kind === 'wash') return buildWash(landmark, path, materials, models, roadTop);
   if (landmark.kind === 'crossing') return buildCrossing(landmark, path, materials, models, roadTop);
   return buildBridge(landmark, path, materials, models);
 }
@@ -83,15 +89,18 @@ function buildTunnel(landmark: Landmark, path: PathSampler, materials: MaterialL
     const r = rise(t);
     return { x: a.x + (b.x - a.x) * r, y: a.y + (b.y - a.y) * r };
   };
-  // The profile turns from the right foot to the left one: as is, its surface faces the road
-  // (the vault); reversed, it faces the sky (the mountain).
-  const vault = extrudeProfile(path, inner, landmark.from, landmark.to);
+  // Along the path, the profile as is faces the sky (the mountain); reversed, it faces the road
+  // (the vault). Checked in a render (user feedback: the shell faced inwards, so the summit was
+  // invisible from outside and its pines seemed to pierce it, while the sky showed through the vault).
+  const vault = extrudeProfile(path, inner, landmark.from, landmark.to, 0.5, undefined, true);
   const last = rim.length - 1;
-  const rock = extrudeProfile(path, rim, landmark.from, landmark.to, 0.5, mountain, true);
+  const rock = extrudeProfile(path, rim, landmark.from, landmark.to, 0.5, mountain);
   const group = new Group();
   const geometries: BufferGeometry[] = [vault, rock];
-  const vaultMesh = new Mesh(vault, materials.get(PALETTE.tunnelStone));
-  const rockMesh = new Mesh(rock, materials.get(PALETTE.mountainRock));
+  const vaultMesh = new Mesh(vault, materials.getGlowing(PALETTE.tunnelVault, PALETTE.tunnelVaultGlow));
+  // The rock is a thin shell: at some angles its inside shows past the rock faces at the mouths (user
+  // feedback: "filaments" round the mountain), so it is drawn on both faces and always looks solid.
+  const rockMesh = new Mesh(rock, materials.getDoubleSided(PALETTE.mountainRock));
   vaultMesh.receiveShadow = true;
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
@@ -129,36 +138,179 @@ function buildTunnel(landmark: Landmark, path: PathSampler, materials: MaterialL
     object.rotation.y = turn;
     group.add(object);
   });
+  // Each pine stands on the rock right under it (measured on the shell), its foot sunk a little.
+  const down = new Raycaster();
   for (const [t, side] of MOUNTAIN.pines) {
     const at = poseOnPath(path, landmark.from + t * length, side);
     const pine = models.create(MOUNTAIN_MODELS.pine);
-    pine.position.set(at.position.x, mountain(t, Math.round(last / 2)).y - 0.4, at.position.z);
+    const r = MOUNTAIN.pineFoot;
+    const heights = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => {
+      down.set(new Vector3(at.position.x + dx!, MOUNTAIN.height * 3, at.position.z + dz!), new Vector3(0, -1, 0));
+      return down.intersectObject(rockMesh)[0]?.point.y ?? mountain(t, Math.round(last / 2)).y;
+    });
+    const surface = Math.min(...heights);
+    pine.position.set(at.position.x, surface - MOUNTAIN.pineSink, at.position.z);
     group.add(pine);
   }
   return { object: group, geometries };
 }
 
 /**
- * Car wash: an open arch at each end (no roof: the follow camera must always see the van), two
- * soft brushes on the sides, big bubbles on the entry arch to say "washing" at a glance.
+ * Car wash (user feedback: two bare arches "looked like nothing"): a pale floor between two glass
+ * walls, a striped awning along each, bristly brushes on their stands, a soap bottle and a chick on
+ * its sponge: "washing" without a word to read. Nothing on the roofs (user request). Rule (user request): everything runs along the road, nothing
+ * ever crosses it, so the follow camera goes through freely and always sees the van.
  */
 const WASH = {
-  postWidth: 0.4,
-  height: 3.6,
-  beam: 0.45,
-  archDepth: 0.5,
   side: DRIVING.roadWidth / 2 + 0.45,
-  /** Brushes: at rest by the posts, they come against the van's sides to scrub, then go back. */
-  brush: { radius: 0.32, height: 2.2, inset: 0.45, spin: 1.4, scrubSpin: 6, sway: 0.5, swaySpeed: 1.6 },
+  post: { width: 0.42, height: 3.1, foot: 0.45 },
+  /** From the ground up: a low wall, the glass with its white bars, a white rail. */
+  wall: { height: 0.7, thickness: 0.22 },
+  glass: { height: 1.7, thickness: 0.06, opacity: 0.38, bars: [-1, 1] as const },
+  rail: 0.16,
+  /** The beam on the posts, and the awning sloping down on both sides of it. */
+  beam: 0.24,
+  awning: { stripes: 9, inward: 0.55, outward: 0.8, drop: 0.3, thickness: 0.06, overhang: 0.25, cap: { width: 0.22, height: 0.12 } },
+  /** A water pipe under each beam, its nozzles towards the van. */
+  pipe: { radius: 0.06, nozzles: 5 },
+  /** Brushes: at rest by the walls, they come against the van's sides to scrub, then go back. */
+  brush: { radius: 0.32, height: 2.2, rings: 5, bristles: 12, hollow: 0.76, inset: 0.45, spin: 1.4, scrubSpin: 6, sway: 0.5, swaySpeed: 1.6 },
   /** The van as seen by the foam and the brushes (truck-flat, 2.8 m long). */
   body: { halfWidth: 0.8, halfLength: 1.45, height: 1.5 },
-  /** Big decorative bubbles on the entry arch: x, y offset over the beam, radius. */
-  sign: [[-0.9, 0.35, 0.32], [0, 0.55, 0.45], [0.85, 0.3, 0.26]] as const,
+  /** Beside the entry: the soap bottle on the driver's left, the sponge and its chick on the right. */
+  soap: { x: 3.75, along: 0.9, width: 1, height: 1.7, depth: 0.75 },
+  sponge: { x: -3.8, along: 1, width: 1.3, height: 0.6, scourer: 0.2, depth: 1.1, chickTurn: Math.PI * 0.88 },
+  /** The floor lies just over the road and its edge lines; it runs a little past the walls. */
+  floor: { lift: 0.035, margin: 0.4, edge: 0.3 },
 };
 /** Foam blobs over the van, water drops, sparkles. */
 const FOAM = { count: 26, radius: { min: 0.22, max: 0.42 }, wobble: 0.08, wobbleSpeed: 3 };
 const DROPS = { count: 30, from: 3.3, speed: 5, radius: 0.06, stretch: 2.6 };
 const SPARKLES = { count: 9, size: 0.2, twinkle: 5, spread: 1.3 };
+
+/** The fixed parts of the car wash, one mesh per colour (few draw calls). Local +Z runs along the road. */
+function washStation(depth: number, roadTop: number, materials: MaterialLibrary, track: <G extends BufferGeometry>(geometry: G) => G): Mesh[] {
+  const parts = new Map<string, BufferGeometry[]>();
+  const add = (colour: string, geometry: BufferGeometry, x: number, y: number, z: number): void => {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (flat !== geometry) geometry.dispose();
+    const list = parts.get(colour) ?? [];
+    list.push(flat.translate(x, y, z));
+    parts.set(colour, list);
+  };
+  const blue = PALETTE.washPipe;
+  const white = PALETTE.bubble;
+
+  // Floor: pale blue, a white band at each end. A vertex every metre, to follow the round world.
+  const { lift, margin, edge } = WASH.floor;
+  const floorTop = roadTop + lift;
+  const floorWidth = 2 * WASH.side + WASH.post.width;
+  const floorLength = depth + 2 * margin;
+  add(PALETTE.washFloor, new BoxGeometry(floorWidth, floorTop, floorLength - 2 * edge, 1, 1, Math.ceil(floorLength)), 0, floorTop / 2, 0);
+  for (const end of [-1, 1]) add(white, new BoxGeometry(floorWidth, floorTop, edge), 0, floorTop / 2, (end * (floorLength - edge)) / 2);
+
+  const { post, wall, glass, rail, beam, awning, pipe } = WASH;
+  const railY = wall.height + glass.height;
+  const ridge = post.height + beam;
+  const ends = depth / 2 - post.width / 2;
+  for (const side of [-1, 1]) {
+    const x = side * WASH.side;
+    for (const z of [-ends, ends]) {
+      add(PALETTE.washCream, new RoundedBoxGeometry(post.width, post.height, post.width, 2, 0.08), x, post.height / 2, z);
+      add(PALETTE.washCoral, new RoundedBoxGeometry(post.width * 1.2, post.foot, post.width * 1.2, 2, 0.08), x, post.foot / 2, z);
+    }
+    add(PALETTE.washCoral, new BoxGeometry(wall.thickness, wall.height, 2 * ends), x, wall.height / 2, 0);
+    for (const z of glass.bars) add(white, new BoxGeometry(glass.thickness * 2, glass.height, 0.12), x, wall.height + glass.height / 2, z);
+    add(white, new BoxGeometry(wall.thickness, rail, 2 * ends), x, railY + rail / 2, 0);
+    add(PALETTE.washCoral, new BoxGeometry(wall.thickness, beam, depth), x, post.height + beam / 2, 0);
+
+    // The awning: stripes across, its two slopes meeting under a cap, a round scallop hanging from each stripe.
+    const length = depth + 2 * awning.overhang;
+    const stripe = length / awning.stripes;
+    add(PALETTE.washCoral, new RoundedBoxGeometry(awning.cap.width, awning.cap.height, length, 2, 0.05), x, ridge + 0.03, 0);
+    for (const [reach, towards] of [[awning.inward, -side], [awning.outward, side]] as const) {
+      const slope = Math.hypot(reach, awning.drop);
+      const tilt = -towards * Math.atan2(awning.drop, reach);
+      for (let i = 0; i < awning.stripes; i++) {
+        const colour = i % 2 === 0 ? PALETTE.washCoral : white;
+        const z = (i - (awning.stripes - 1) / 2) * stripe;
+        add(colour, new BoxGeometry(slope, awning.thickness, stripe).rotateZ(tilt), x + (towards * reach) / 2, ridge - awning.drop / 2, z);
+        add(colour, new CylinderGeometry(stripe / 2, stripe / 2, awning.thickness, 14, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2), x + towards * reach, ridge - awning.drop, z);
+      }
+    }
+
+    const pipeX = x - side * (wall.thickness / 2 + pipe.radius);
+    const pipeY = post.height - 0.12;
+    add(blue, new CylinderGeometry(pipe.radius, pipe.radius, 2 * ends, 10).rotateX(Math.PI / 2), pipeX, pipeY, 0);
+    for (let i = 0; i < pipe.nozzles; i++) {
+      const z = ((i / (pipe.nozzles - 1)) * 2 - 1) * WASH.body.halfLength;
+      add(white, new CylinderGeometry(0.04, 0.09, 0.18, 10).rotateZ(-side * 0.9), pipeX - side * 0.12, pipeY - 0.08, z);
+    }
+  }
+
+  // The soap bottle: its body, a label with a drop, its neck and pump.
+  const { soap, sponge } = WASH;
+  const soapZ = -depth / 2 + soap.along;
+  const label = { y: soap.height / 2, z: soapZ - soap.depth / 2 };
+  add(PALETTE.washSoap, new RoundedBoxGeometry(soap.width, soap.height, soap.depth, 4, 0.22), soap.x, soap.height / 2, soapZ);
+  add(white, new CylinderGeometry(0.3, 0.3, 0.06, 24).rotateX(Math.PI / 2), soap.x, label.y, label.z - 0.02);
+  add(blue, new SphereGeometry(0.15, 12, 10).scale(1, 1.15, 0.4), soap.x, label.y - 0.03, label.z - 0.06);
+  add(blue, new ConeGeometry(0.12, 0.22, 12).scale(1, 1, 0.4), soap.x, label.y + 0.17, label.z - 0.06);
+  add(white, new CylinderGeometry(0.2, 0.28, 0.25, 16), soap.x, soap.height + 0.1, soapZ);
+  add(white, new CylinderGeometry(0.07, 0.07, 0.35, 10), soap.x, soap.height + 0.35, soapZ);
+  add(white, new RoundedBoxGeometry(0.62, 0.17, 0.25, 2, 0.06), soap.x - 0.15, soap.height + 0.57, soapZ);
+
+  // The sponge, its green side up.
+  const spongeZ = -depth / 2 + sponge.along;
+  add(PALETTE.washRollerA, new RoundedBoxGeometry(sponge.width, sponge.height, sponge.depth, 3, 0.14), sponge.x, sponge.height / 2, spongeZ);
+  add(PALETTE.washRollerB, new RoundedBoxGeometry(sponge.width, sponge.scourer, sponge.depth, 2, 0.08), sponge.x, sponge.height + sponge.scourer / 2 - 0.02, spongeZ);
+
+  return [...parts].map(([colour, pieces]) => {
+    const geometry = track(mergeGeometries(pieces));
+    for (const piece of pieces) piece.dispose();
+    const mesh = new Mesh(geometry, materials.get(colour));
+    mesh.castShadow = colour !== PALETTE.washFloor;
+    mesh.receiveShadow = true;
+    return mesh;
+  });
+}
+
+/** Every other ring of a brush (`first`: 0 or 1): a star-shaped section, so the bristles are seen turning. */
+function brushRings(first: 0 | 1): BufferGeometry {
+  const { radius, height, rings, bristles, hollow } = WASH.brush;
+  const ring = height / rings;
+  const step = Math.PI / bristles;
+  const pieces: BufferGeometry[] = [];
+  for (let i = first; i < rings; i += 2) {
+    const indexed = new CylinderGeometry(radius, radius, ring, 2 * bristles);
+    const piece = indexed.toNonIndexed();
+    indexed.dispose();
+    const position = piece.getAttribute('position');
+    for (let v = 0; v < position.count; v++) {
+      const [x, z] = [position.getX(v), position.getZ(v)];
+      if (Math.round(Math.atan2(x, z) / step) % 2 !== 0) position.setXYZ(v, x * hollow, position.getY(v), z * hollow);
+    }
+    piece.computeVertexNormals();
+    pieces.push(piece.translate(0, (i - (rings - 1) / 2) * ring, 0));
+  }
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
+
+/** What holds a brush: a round foot on the floor, `below` the brush's centre, an axle and a cap. */
+function brushStand(below: number): BufferGeometry {
+  const { radius, height } = WASH.brush;
+  const top = height / 2;
+  const pieces = [
+    new CylinderGeometry(radius * 0.8, radius * 0.95, 0.1, 18).translate(0, -below + 0.05, 0),
+    new CylinderGeometry(0.07, 0.07, below + top + 0.2, 10).translate(0, (top + 0.2 - below) / 2, 0),
+    new CylinderGeometry(radius * 0.5, radius * 0.8, 0.12, 18).translate(0, top + 0.06, 0),
+  ];
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
 
 /**
  * A car wash across a truck road (user requests: "une station de lavage où le camion ressort tout
@@ -167,7 +319,7 @@ const SPARKLES = { count: 9, size: 0.2, twinkle: 5, spread: 1.3 };
  * grows over the van, the brushes come and scrub, blue water rinses the foam away, little
  * sparkles say it is clean. Then the van goes on.
  */
-function buildWash(landmark: Landmark, path: PathSampler, materials: MaterialLibrary): Built {
+function buildWash(landmark: Landmark, path: PathSampler, materials: MaterialLibrary, models: ModelSource, roadTop: number): Built {
   const group = new Group();
   const geometries: BufferGeometry[] = [];
   const middle = poseOnPath(path, (landmark.from + landmark.to) / 2);
@@ -178,33 +330,33 @@ function buildWash(landmark: Landmark, path: PathSampler, materials: MaterialLib
     geometries.push(geometry);
     return geometry;
   };
-  const postGeometry = track(new RoundedBoxGeometry(WASH.postWidth, WASH.height, WASH.archDepth, 2, 0.08));
-  const beamGeometry = track(new RoundedBoxGeometry(2 * WASH.side + WASH.postWidth, WASH.beam, WASH.archDepth, 2, 0.08));
-  const postMaterial = materials.get(PALETTE.washPost);
-  for (const z of [-depth / 2, depth / 2]) {
-    for (const x of [-WASH.side, WASH.side]) {
-      const post = new Mesh(postGeometry, postMaterial);
-      post.position.set(x, WASH.height / 2, z);
-      post.castShadow = true;
-      group.add(post);
-    }
-    const beam = new Mesh(beamGeometry, postMaterial);
-    beam.position.set(0, WASH.height + WASH.beam / 2, z);
-    group.add(beam);
-  }
   const sphere = track(new SphereGeometry(1, 14, 10));
   const white = materials.get(PALETTE.bubble);
-  for (const [x, y, r] of WASH.sign) {
-    const bubble = new Mesh(sphere, white);
-    bubble.position.set(x, WASH.height + WASH.beam + y, -depth / 2);
-    bubble.scale.setScalar(r);
-    group.add(bubble);
+  group.add(...washStation(depth, roadTop, materials, track));
+  // The panes let the meadow show through (drawn apart: one see-through mesh).
+  const pane = track(new BoxGeometry(WASH.glass.thickness, WASH.glass.height, depth - 2 * WASH.post.width));
+  for (const x of [-WASH.side, WASH.side]) {
+    const glass = new Mesh(pane, materials.getGlass(PALETTE.washGlass, WASH.glass.opacity));
+    glass.position.set(x, WASH.wall.height + WASH.glass.height / 2, 0);
+    group.add(glass);
   }
+  const chick = models.create(WASH_CHICK_MODEL);
+  chick.position.set(WASH.sponge.x, WASH.sponge.height + WASH.sponge.scourer - 0.02, -depth / 2 + WASH.sponge.along);
+  chick.rotation.y = WASH.sponge.chickTurn;
+  group.add(chick);
 
-  const brushGeometry = track(new CylinderGeometry(WASH.brush.radius, WASH.brush.radius, WASH.brush.height, 16));
   const restX = WASH.side - WASH.brush.inset;
+  const bristles = track(brushRings(0));
+  const whiteBristles = track(brushRings(1));
+  const stand = track(brushStand(WASH.brush.height / 2 + 0.2 - roadTop - WASH.floor.lift));
   const brushes = [-1, 1].map((side, i) => {
-    const brush = new Mesh(brushGeometry, materials.get(i === 0 ? PALETTE.washRollerA : PALETTE.washRollerB));
+    const brush = new Group();
+    const colour = materials.get(i === 0 ? PALETTE.washRollerA : PALETTE.washRollerB);
+    for (const [geometry, material] of [[bristles, colour], [whiteBristles, white], [stand, materials.get(PALETTE.washPipe)]] as const) {
+      const part = new Mesh(geometry, material);
+      part.castShadow = true;
+      brush.add(part);
+    }
     brush.position.set(side * restX, WASH.brush.height / 2 + 0.2, 0);
     group.add(brush);
     return { brush, side };
@@ -267,7 +419,7 @@ function buildWash(landmark: Landmark, path: PathSampler, materials: MaterialLib
       blob.mesh.scale.setScalar(blob.radius * amount * wobble);
       blob.mesh.position.set(local.x + blob.offset.x, blob.offset.y, local.z + blob.offset.z);
     }
-    // Water: drops fall from the arch over the van during the rinse.
+    // Water: drops fall over the van, between the two pipes, during the rinse.
     const rinsing = time !== null && t >= w.rinse.from && t < w.rinse.to;
     for (const drop of drops) {
       drop.mesh.visible = rinsing;
@@ -293,8 +445,6 @@ function buildWash(landmark: Landmark, path: PathSampler, materials: MaterialLib
 const CROSSING = {
   /** The railway reaches past the horizon on both sides (its ground is kept free by the generator). */
   halfLength: WORLD.features.railwayHalfLength,
-  /** The little train appears and disappears this far from the road (m), far enough to roll in calmly. */
-  trainRun: 35,
   /** Pieces longer than this follow the round world: a vertex every `bendEvery` metres. */
   longPiece: 3,
   bendEvery: 1,
@@ -334,7 +484,7 @@ function buildCrossing(landmark: Landmark, path: PathSampler, materials: Materia
   const length = 2 * CROSSING.halfLength;
   const ballastTop = roadTop - CROSSING.ballast.below;
   box(length, ballastTop, CROSSING.ballast.width, PALETTE.ballast, 0, ballastTop / 2, 0);
-  // The sleepers make one geometry (over a hundred of them): one draw call on the Raspberry Pi.
+  // The sleepers make one geometry (over a hundred of them): one draw call.
   const sleeper = CROSSING.sleeper;
   const pieces: BufferGeometry[] = [];
   for (let x = -CROSSING.halfLength + 0.4; x < CROSSING.halfLength; x += CROSSING.sleeperEvery) {
@@ -381,12 +531,12 @@ function buildCrossing(landmark: Landmark, path: PathSampler, materials: Materia
     // The arm lies towards −side·X from its post: turning it by −side·90° raises it (user feedback:
     // turned the other way, the raised arm went down into the ground and disappeared).
     let down = 0;
-    if (time !== null) down = time < c.barriersDown ? time / c.barriersDown : time < c.trainTo ? 1 : Math.max(0, 1 - (time - c.trainTo) / (c.barriersUp - c.trainTo));
+    if (time !== null) down = time < c.barriersDown ? time / c.barriersDown : time < c.barriersLift ? 1 : Math.max(0, 1 - (time - c.barriersLift) / (c.release - c.barriersLift));
     for (const { pivot, side } of barriers) pivot.rotation.z = -side * (Math.PI / 2) * (1 - ease(Math.min(1, down)));
-    // Train: rolls along the railway, past the road, while the barriers are down.
+    // Train: rolls along the railway; the barriers stay down until it has left the road.
     const run = time === null ? -1 : (time - c.trainFrom) / (c.trainTo - c.trainFrom);
     train.visible = run > 0 && run < 1;
-    train.position.x = -CROSSING.trainRun + 2 * CROSSING.trainRun * Math.max(0, Math.min(1, run));
+    train.position.x = -c.trainRun + 2 * c.trainRun * Math.max(0, Math.min(1, run));
   };
   update(0, { x: 0, z: 0 }, null);
   return { object: group, geometries, update };

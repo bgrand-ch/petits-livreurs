@@ -1,5 +1,6 @@
 import type { VehicleId } from '../config/driving';
 import { AUDIO, EFFECT_FILES, EFFECTS, type EffectId, MUSIC } from '../config/audio';
+import { playSound } from './synth';
 
 export type VolumeChannel = keyof typeof AUDIO.volumes;
 
@@ -11,7 +12,7 @@ interface Engine {
 
 /**
  * Web Audio effects with separate voice / effects / music volumes (GDD §14.5, §22).
- * Effects are short soft tones, or Kenney CC0 recordings when listed in EFFECT_FILES; a soft
+ * Effects are made by `synth.ts`, or Kenney CC0 recordings when listed in EFFECT_FILES; a soft
  * engine hum and a little countryside ambience accompany the driving.
  * Browsers only start audio after a user gesture: `unlock()` is called on the first input.
  */
@@ -61,27 +62,7 @@ export class AudioManager {
       return;
     }
 
-    const def = EFFECTS[effect];
-    const now = context.currentTime;
-    for (const note of def.notes) {
-      const oscillator = context.createOscillator();
-      const envelope = context.createGain();
-      oscillator.type = def.wave;
-      oscillator.frequency.setValueAtTime(note.frequency, now + note.start);
-      // A glide (a spring's "boing", a happy "pop") ends on its own pitch.
-      if (note.glideTo) oscillator.frequency.exponentialRampToValueAtTime(note.glideTo, now + note.start + note.duration);
-
-      // Soft attack and release: never a sudden or harsh sound (GDD §14.5).
-      const start = now + note.start;
-      const end = start + note.duration;
-      envelope.gain.setValueAtTime(0, start);
-      envelope.gain.linearRampToValueAtTime(def.gain, start + 0.02);
-      envelope.gain.exponentialRampToValueAtTime(0.001, end);
-
-      oscillator.connect(envelope).connect(output);
-      oscillator.start(start);
-      oscillator.stop(end + 0.05);
-    }
+    playSound(context, output, EFFECTS[effect], context.currentTime);
   }
 
   /**

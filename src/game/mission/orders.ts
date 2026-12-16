@@ -20,14 +20,24 @@ export interface DrawnOrder {
 
 const randomInt = (random: Random, min: number, max: number): number => Math.min(max, Math.floor(between(random, min, max + 1)));
 
-/** One client's order, within the level's bounds. */
-function drawLines(goods: readonly ProductId[], level: LevelConfig, random: Random): OrderLine[] {
+/**
+ * One client's order, within the level's bounds: never more than `maxSame` of one product, and
+ * the goods of the previous play (`recent`) come last, so a replay brings other goods (user feedback).
+ */
+function drawLines(goods: readonly ProductId[], level: LevelConfig, random: Random, recent: readonly ProductId[]): OrderLine[] {
   const total = randomInt(random, level.orderSize.min, level.orderSize.max);
-  const kinds = Math.max(1, Math.min(randomInt(random, level.kinds.min, level.kinds.max), goods.length, total));
-  const products = shuffled(random, goods).slice(0, kinds);
-  // Each kind gets one item, the rest goes one by one to a random kind.
+  const wanted = Math.max(randomInt(random, level.kinds.min, level.kinds.max), Math.ceil(total / level.maxSame));
+  const kinds = Math.max(1, Math.min(wanted, goods.length, total));
+  const fresh = shuffled(random, goods.filter((id) => !recent.includes(id)));
+  const again = shuffled(random, goods.filter((id) => recent.includes(id)));
+  const products = [...fresh, ...again].slice(0, kinds);
+  // Each kind gets one item, the rest goes one by one to a random kind that still has room.
   const quantities = products.map(() => 1);
-  for (let left = total - kinds; left > 0; left--) quantities[randomInt(random, 0, kinds - 1)]! += 1;
+  for (let left = total - kinds; left > 0; left--) {
+    const open = quantities.map((q, i) => (q < level.maxSame ? i : -1)).filter((i) => i >= 0);
+    if (open.length === 0) break;
+    quantities[open[randomInt(random, 0, open.length - 1)]!]! += 1;
+  }
   return products.map((productId, i) => ({ productId, quantity: quantities[i]! }));
 }
 
@@ -35,8 +45,8 @@ function drawLines(goods: readonly ProductId[], level: LevelConfig, random: Rand
  * The order of each client (the shops' goods, in stop order), and one shelf for all: every
  * product ordered, more of the clients' goods, and a friendly intruder from another shop.
  */
-export function drawOrder(goodsByStop: readonly (readonly ProductId[])[], level: LevelConfig, random: Random): DrawnOrder {
-  const stops = goodsByStop.map((goods) => drawLines(goods, level, random));
+export function drawOrder(goodsByStop: readonly (readonly ProductId[])[], level: LevelConfig, random: Random, recent: readonly ProductId[] = []): DrawnOrder {
+  const stops = goodsByStop.map((goods) => drawLines(goods, level, random, recent));
   const order = stops.flat();
   const products = order.map((line) => line.productId);
   const goods = goodsByStop.flat();

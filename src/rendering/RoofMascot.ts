@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, type Vector3 } from 'three';
 import { KEEPER_MODELS } from '../config/models';
 import type { KeeperId } from '../game/catalog/catalog';
 import { CreatureView } from './CreatureView';
@@ -20,14 +20,17 @@ export class RoofMascot {
   private creature: CreatureView | null = null;
   private keeper: KeeperId | null = null;
 
-  /** `roofTop`: height of the roof surface in the parent's space. */
+  /**
+   * `spot`: middle of the roof, on its surface, in the vehicle model's own space; `parentScale`: that
+   * model's scale, undone here so the mascot keeps its real size.
+   */
   constructor(
     private readonly models: ModelSource,
-    x: number,
-    roofTop: number,
-    z: number,
+    spot: Vector3,
+    parentScale: number,
   ) {
-    this.root.position.set(x, roofTop, z);
+    this.root.position.copy(spot);
+    this.root.scale.setScalar(1 / parentScale);
   }
 
   /** Puts the character of `keeper` on the roof, or nobody. */

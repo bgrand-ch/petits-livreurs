@@ -5,8 +5,9 @@
 export const PALETTE = {
   // Sky and ground
   sky: '#cfe8f3',
-  skyHorizon: '#e6f3f6',
-  skyZenith: '#9fcdea',
+  /** A joyful blue sky, light blue at the horizon (never white: it must not melt into the snow, user feedback). */
+  skyHorizon: '#cbe6f6',
+  skyZenith: '#6fb2e6',
   /** Soft warm glow of the sky on the sun's side. */
   skyGlow: '#fff1d8',
   cloud: '#ffffff',
@@ -29,12 +30,19 @@ export const PALETTE = {
   hazardHoleRim: '#b08968',
   hazardBump: '#c49468',
   water: '#8cc8e8',
+  /** The little sound waves of the horn: a soft warm white, seen on the road and the sky. */
+  honkWave: '#fff3c4',
+  /** Confetti of every success or addition, in the 3D world as in the UI (styles.css: --accent, --star, --pink, --coral, --success). */
+  confetti: ['#7fb3d9', '#f7d26a', '#f6a9c0', '#f28c6f', '#8fcf9a'] as const,
   waterBank: '#c9b48e',
   hillGrass: '#9fc98a',
   /** Winter ambiance: the meadow and the little hills under the snow. */
   snowGround: '#eef3f6',
   snowHill: '#f6f9fb',
-  tunnelStone: '#c9c2b4',
+  tunnelStone: '#d9cfbd',
+  /** Inside of the tunnel: a light warm stone, with a little glow of its own so the shade never turns dark. */
+  tunnelVault: '#f3e6d2',
+  tunnelVaultGlow: '#6b5d4c',
   /** The paved square in front of the shop (the arrival's own ground). */
   plaza: '#e6d9c3',
   /** The red buffer stop at the end of the station track. */
@@ -43,9 +51,14 @@ export const PALETTE = {
   barrierRed: '#e8837a',
   barrierWhite: '#fdfaf3',
   /** The little rocky mountain the tunnel goes through. */
-  mountainRock: '#b3aa9b',
-  // Car wash: pastel posts, two soft rollers, white bubbles
-  washPost: '#a9cfe8',
+  mountainRock: '#c4b8a6',
+  // Car wash: coral and cream walls, a striped awning, two soft rollers, white bubbles
+  washPipe: '#86c9f2',
+  washFloor: '#d8ecf3',
+  washGlass: '#a9defa',
+  washCoral: '#f29a84',
+  washCream: '#fdf3e0',
+  washSoap: '#9cd9b0',
   washRollerA: '#f6a9c0',
   washRollerB: '#9cd39a',
   bubble: '#ffffff',
@@ -55,6 +68,12 @@ export const PALETTE = {
   // Toy houses
   roof: ['#e08e79', '#7fa7c9', '#c98fb0', '#d9a066'] as const,
   wood: '#d9b98f',
+  /** Buildings of the packs: slate trims become soft sand, charcoal roofs soft terracotta. */
+  buildingTrim: '#cdb294',
+  buildingRoof: '#dd9c86',
+  /** Side boards of the train wagon (a little trailer wagon), and their top rail. */
+  wagonBoard: '#c98e5e',
+  wagonRail: '#a86f45',
   window: '#fdfaf3',
 
   // Truck

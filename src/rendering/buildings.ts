@@ -51,10 +51,12 @@ export function createDepot(models: ModelSource): Group {
 
 /** Height of the station platform top: the keeper stands on it. */
 export const PLATFORM_HEIGHT = 0.35;
+/** Depth of the platform, across the track (m). */
+export const PLATFORM_WIDTH = 2;
 
 /** Low station platform alongside the track, `length` metres long (local X axis), resting on the ground. */
 export function createPlatform(length: number, materials: MaterialLibrary): Mesh {
-  const geometry = new RoundedBoxGeometry(length, PLATFORM_HEIGHT, 2, 2, 0.1).translate(0, PLATFORM_HEIGHT / 2, 0);
+  const geometry = new RoundedBoxGeometry(length, PLATFORM_HEIGHT, PLATFORM_WIDTH, 2, 0.1).translate(0, PLATFORM_HEIGHT / 2, 0);
   const platform = new Mesh(geometry, materials.get(PALETTE.platform));
   platform.receiveShadow = true;
   platform.castShadow = true;
@@ -66,6 +68,12 @@ const COUNTER_SLOTS = [-0.6, 0, 0.6, -0.3, 0.3] as const;
 /** Where the counter table stands, in front of the shop (its size comes from the model). */
 const COUNTER = { x: 1.3, z: 1.3 };
 const DISPLAY = { x: -1.7, z: 1.4 };
+/**
+ * A delivered product flies from the vehicle's bed onto the counter in a soft arc, growing to its
+ * size (user feedback: the drop was instant; the same "fly" as loading, the other way). Seconds and
+ * metres; shorter than the unload interval, so one flight ends before the next starts.
+ */
+const LANDING = { duration: 0.6, arc: 0.9, startScale: 0.6 };
 /** Room between the house wall and a prop beside it (m). */
 const PROP_GAP = 0.3;
 const SIGN_RADIUS = 1.1;
@@ -80,12 +88,16 @@ const SIGN_POLE = { height: 3.4, radius: 0.09, side: 0.9 };
 export class ShopView {
   readonly root = new Group();
   private readonly counterItems = new Group();
+  /** How far the shop's furniture (counter, display) reaches in front of its centre (local +Z, m). */
+  readonly frontReach: number;
   private readonly signMaterial: MeshLambertMaterial;
   private readonly signTexture: CanvasTexture;
   private readonly signGeometries: BufferGeometry[] = [];
   /** The pole rises to the sign's centre, behind it: the sign is held, it never floats. */
   private readonly poleGeometry = new CylinderGeometry(SIGN_POLE.radius, SIGN_POLE.radius, SIGN_POLE.height, 10);
-  private deliveredKey = '';
+  private delivered: readonly ProductId[] = [];
+  /** Products flying onto the counter: their place and how far the flight has gone (s). */
+  private readonly landings: Array<{ readonly item: Group; readonly from: Vector3; readonly to: Vector3; time: number }> = [];
 
   constructor(
     shop: ShopId,
@@ -116,6 +128,7 @@ export class ShopView {
     counter.rotation.y = Math.PI / 2;
     counter.position.set(COUNTER.x, 0, front + COUNTER.z);
     const counterTop = localBox(counter).max.y;
+    this.frontReach = Math.max(localBox(counter).max.z, localBox(display).max.z);
 
     this.signTexture = iconTexture(signFaceLayers(signFace(SHOPS[shop].symbol, letters), [0.15, 0.15, 0.7, 0.7]), PALETTE.signBoard);
     this.signMaterial = curved(new MeshLambertMaterial({ map: this.signTexture, alphaTest: 0.5 }));
@@ -131,17 +144,44 @@ export class ShopView {
     this.root.add(house, awning, display, counter, pole, sign, this.counterItems);
   }
 
-  /** Shows delivered products on the counter (one appears at each counted delivery). */
-  setDelivered(products: readonly ProductId[]): void {
-    const key = products.join(',');
-    if (key === this.deliveredKey) return;
-    this.deliveredKey = key;
-    this.counterItems.clear();
+  /**
+   * Shows delivered products on the counter: each newly counted one flies there from `vehicleBed` (the
+   * vehicle's bed, in world space); a new mission (a shorter list) simply lays the counter again.
+   */
+  setDelivered(products: readonly ProductId[], vehicleBed: Vector3): void {
+    if (products.length === this.delivered.length && products.every((id, i) => id === this.delivered[i])) return;
+    const grows = products.length > this.delivered.length && this.delivered.every((id, i) => id === products[i]);
+    const firstNew = grows ? this.delivered.length : 0;
+    if (!grows) {
+      this.counterItems.clear();
+      this.landings.length = 0;
+    }
+    this.delivered = [...products];
     products.slice(0, COUNTER_SLOTS.length).forEach((productId, i) => {
-      const item = createProductMesh(productId, this.models);
-      item.position.set(COUNTER_SLOTS[i]!, 0, i < 3 ? 0.15 : -0.2);
+      if (i < firstNew) return;
+      // A holder moves and grows: the model keeps its own size scale.
+      const item = new Group();
+      item.add(createProductMesh(productId, this.models));
+      const to = new Vector3(COUNTER_SLOTS[i]!, 0, i < 3 ? 0.15 : -0.2);
+      item.position.copy(to);
       this.counterItems.add(item);
+      if (grows) this.landings.push({ item, from: this.counterItems.worldToLocal(vehicleBed.clone()), to, time: 0 });
     });
+    this.update(0);
+  }
+
+  /** Moves the products landing on the counter. */
+  update(dt: number): void {
+    for (const landing of this.landings) {
+      landing.time = Math.min(LANDING.duration, landing.time + dt);
+      const t = landing.time / LANDING.duration;
+      const eased = t * t * (3 - 2 * t);
+      const { item, from, to } = landing;
+      item.position.lerpVectors(from, to, eased);
+      item.position.y += LANDING.arc * Math.sin(Math.PI * eased);
+      item.scale.setScalar(LANDING.startScale + (1 - LANDING.startScale) * eased);
+    }
+    for (let i = this.landings.length - 1; i >= 0; i--) if (this.landings[i]!.time >= LANDING.duration) this.landings.splice(i, 1);
   }
 
   dispose(): void {

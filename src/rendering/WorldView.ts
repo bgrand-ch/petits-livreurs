@@ -12,16 +12,17 @@ import { distance, lerp, type Vec2 } from '../game/driving/vec2';
 import type { GameStateId } from '../game/GameState';
 import type { MissionDef } from '../game/mission/Mission';
 import type { LandmarkShow } from '../game/mission/MissionRunner';
-import type { RoadNetwork, SegmentEnd, Side } from '../game/navigation/RoadNetwork';
-import { PLATFORM_HEIGHT, ShopView } from './buildings';
+import { successors, type RoadNetwork, type SegmentEnd, type Side, type Surface } from '../game/navigation/RoadNetwork';
+import { PLATFORM_HEIGHT, PLATFORM_WIDTH, ShopView } from './buildings';
 import { CameraController, type CameraMode } from './CameraController';
 import { setCurveCentre } from './curvedWorld';
 import { MaterialLibrary } from './materials';
-import { ahead, FACE_TRACK_FROM_LEFT, PieceView, place, RAIL_TOP, ROAD_HEIGHT, sideways, stationCentre } from './PieceView';
+import { ahead, FACE_TRACK_FROM_LEFT, PieceView, PLATFORM_SIDE, place, RAIL_TOP, ROAD_HEIGHT, sideways, stationCentre } from './PieceView';
 import { CreatureView } from './CreatureView';
-import { DeliveryDelight } from './DeliveryDelight';
 import { VillageView } from './VillageView';
 import { Splash } from './Splash';
+import { HonkWaves } from './HonkWaves';
+import { ConfettiBurst } from './ConfettiBurst';
 import type { VillageDecoration } from '../game/progression/village';
 import type { LetterProgress } from '../game/progression/learning';
 import type { Ambiance } from '../config/models';
@@ -50,6 +51,8 @@ export interface WorldModel extends VehicleState {
   readonly alpha: number;
   readonly cargo: readonly ProductId[];
   readonly delivered: readonly ProductId[];
+  /** The road chosen at the coming fork, if any: its board rises like a selected tile. */
+  readonly chosenBranch: Side | null;
   /** Fork board to pulse gently, if any (GDD §3.5). */
   readonly signHint: Side | null;
   /** Colour chosen in the journal for the vehicle. */
@@ -77,6 +80,12 @@ export interface WorldModel extends VehicleState {
   readonly offRoadWarning: number;
   /** Puddles driven through: a few drops splash on each new one. */
   readonly splashCount: number;
+  /** Items picked up from the road so far: each one flies into the vehicle. */
+  readonly catchCount: number;
+  /** Horn sounds so far: little sound waves leave the vehicle on each new one. */
+  readonly honkCount: number;
+  /** New friends met so far, and where the last one stands: confetti there on each new one. */
+  readonly friendBurst: { readonly count: number; readonly at: Vec2 | null };
 }
 
 /** The truck goes down from the raised road onto the grass over this lateral distance. */
@@ -97,6 +106,11 @@ const RUMBLE = { height: 0.045, frequencies: [7.3, 11.9, 4.1], roll: 0.06, jitte
  * grass, shrinks away; then it pops up ahead on the road, where the child can pick it up.
  */
 const TUMBLE = { start: 1.1, back: 2.2, side: 1.2, up: 2.6, gravity: 9, duration: 0.9, shrinkFrom: 0.6, spin: 7 };
+/**
+ * An item picked up from the road flies into the vehicle (the same "into the cargo" move as on the
+ * loading screen): a soft arc onto the bed, shrinking to its cargo size (s, m).
+ */
+const CATCH = { duration: 0.45, arc: 1.2, bed: 0.8, endScale: 0.55 };
 /** The vehicle lifts its nose a little when speeding up, dips it when slowing down (rad per m/s², eased). */
 const PITCH = { gain: 0.022, max: 0.05, response: 5 };
 /** Cargo leaning in turns (GDD §8.3): a hint to slow down, never a fall by itself. */
@@ -106,7 +120,10 @@ const FALLEN = { scale: 1.6, dropHeight: 1.4, bounce: 0.25, dropDuration: 0.8, b
 /** Farther than this between two steps is a restart or a new mission: no interpolation. */
 const MAX_INTERPOLATED_JUMP = 1;
 const SHOP_SETBACK = 5.2;
-const STATION_SHOP_SIDE = -7;
+/** At a station or beside a tour's road, the shop's furniture keeps this far from the platform or the road (m). */
+const SHOP_FURNITURE_GAP = 0.6;
+/** Half the width of the van: on the verge, its side reaches this far beyond the verge lane (m). */
+const TRUCK_HALF_WIDTH = 0.8;
 const STATION_KEEPER_SIDE = -2.6;
 /** On a tour, the keeper of the first shop waits on the verge, beside the van. */
 const ROADSIDE_KEEPER_SIDE = -3.2;
@@ -143,10 +160,13 @@ export class WorldView {
   /** Each client of the trip with its shop and keeper (two on a tour). */
   private readonly clients: readonly Client[];
   /** The keeper enjoying the delivery once it is complete. */
-  private readonly delight: DeliveryDelight;
   /** The village around the depot, prettier with each mission completed. */
   private readonly village: VillageView;
   private readonly splash: Splash;
+  private readonly honkWaves = new HonkWaves();
+  private readonly confetti = new ConfettiBurst();
+  private burstsSeen = 0;
+  private honksSeen = 0;
   private ambiance: Ambiance = 'summer';
   /** The meadow under the whole world: soft patches and grain (its own material). */
   private readonly meadow = meadowMaterial(PALETTE.ground);
@@ -163,6 +183,9 @@ export class WorldView {
   private bumpsSeen = 0;
   private dropsSeen = 0;
   private readonly tumbles: { root: Group; age: number; velocity: Vector3 }[] = [];
+  /** Items picked up, flying into the vehicle. */
+  private readonly catches: { root: Group; age: number; from: Vector3 }[] = [];
+  private catchesSeen = 0;
   private bumpTime = Infinity;
   private motionTime = 0;
   private lastHeading = 0;
@@ -181,11 +204,10 @@ export class WorldView {
     private readonly playEffect: (effect: EffectId) => void,
   ) {
     this.camera = new CameraController(aspect);
-    this.delight = new DeliveryDelight(models, playEffect);
     this.village = new VillageView(models, this.materials);
     scene.add(this.village.root);
     this.splash = new Splash(this.materials.get(PALETTE.water));
-    scene.add(this.splash.root);
+    scene.add(this.splash.root, this.honkWaves.root, this.confetti.root);
     const train = this.vehicleId === 'train';
     this.vehicle = train ? new TrainView(models) : new TruckView(models);
     this.groundHeight = train ? RAIL_TOP : ROAD_HEIGHT;
@@ -223,7 +245,7 @@ export class WorldView {
     this.vehicle.sync(pose, this.groundHeight * this.roadContact(model), travelled, blend(model.previous.drive.yaw, model.drive.yaw));
     this.vehicle.setMotion(this.motion(dt, pose, model));
     this.syncTumbles(dt, model);
-    this.syncFallen(dt, model.fallen);
+    this.syncFallen(dt, model.fallen, model.catchCount);
     this.vehicle.setCargo(model.cargo);
     if (model.vehicleColour !== this.vehicleColour) {
       this.vehicleColour = model.vehicleColour;
@@ -233,6 +255,16 @@ export class WorldView {
     this.village.set(model.village);
     if (model.ambiance !== this.ambiance) this.setAmbiance(model.ambiance);
     this.village.update(dt);
+    if (model.honkCount !== this.honksSeen) {
+      this.honksSeen = model.honkCount;
+      if (model.honkCount > 0) this.honkWaves.start();
+    }
+    this.honkWaves.update(dt, pose);
+    if (model.friendBurst.count !== this.burstsSeen) {
+      this.burstsSeen = model.friendBurst.count;
+      if (model.friendBurst.at) this.confetti.start(model.friendBurst.at);
+    }
+    this.confetti.update(dt);
     if (model.splashCount !== this.splashesSeen) {
       this.splashesSeen = model.splashCount;
       if (model.splashCount > 0) this.splash.start(pose);
@@ -241,7 +273,11 @@ export class WorldView {
     this.vehicle.setRoofMascot(model.roofMascot);
     this.vehicle.animate(dt);
     // Each shop shows on its counter what it received (a tour has two shops).
-    for (const client of this.clients) client.shop.setDelivered(model.delivered.filter((id) => client.mission.goods.includes(id)));
+    for (const client of this.clients) {
+      // The goods fly from the vehicle's bed (a little above its centre) onto the counter.
+      client.shop.setDelivered(model.delivered.filter((id) => client.mission.goods.includes(id)), UNLOAD_FROM.copy(this.vehicle.root.position).setY(this.vehicle.root.position.y + CATCH.bed));
+      client.shop.update(dt);
+    }
     if (model.stop !== null && (model.state === 'ARRIVAL' || model.state === 'DELIVERY' || model.state === 'MISSION_COMPLETE')) this.host = model.stop;
     const host = this.clients[this.host]!;
 
@@ -251,21 +287,16 @@ export class WorldView {
       if (model.state === 'ARRIVAL') host.keeper.wave(); // Welcome on arrival (GDD §13.1).
       if (model.state === 'DRIVING' && this.previousState === 'DELIVERY') host.keeper.wave(); // A tour: goodbye, see you!
       if (model.state === 'MISSION_COMPLETE') this.vehicle.cheer(); // the roof mascot is happy too
-      // Delivery done: the keeper enjoys what the child brought (eats, arranges or plays), then hops.
-      const product = model.delivered[0];
-      if (model.state === 'MISSION_COMPLETE' && product) this.delight.start(SHOPS[host.mission.shop].delight, product, host.keeper.root);
-      else if (model.state === 'MISSION_COMPLETE') host.keeper.wave();
-      if (this.previousState === 'MISSION_COMPLETE') this.delight.stop();
+      // Everything lies on the counter: the keeper hops for joy (user feedback: no eating or playing scene).
+      if (model.state === 'MISSION_COMPLETE') host.keeper.wave();
     }
     this.previousState = model.state;
-    if (this.delight.update(dt)) host.keeper.wave();
     for (const client of this.clients) {
-      const looking = client === host ? this.delight.lookTarget() : null;
-      client.keeper.update(dt, looking ?? (model.segmentId === client.destination ? pose.position : null));
+      client.keeper.update(dt, model.segmentId === client.destination ? pose.position : null);
     }
 
     for (const [id, piece] of this.pieces) {
-      piece.updateSign(dt, id === model.segmentId ? model.signHint : null);
+      piece.updateSign(dt, id === model.segmentId ? model.signHint : null, id === model.segmentId ? model.chosenBranch : null);
       piece.updateLife(dt, model.animalProgress, pose.position, model.show);
     }
     // The village belongs to the depot: shown while the start road is there, never under a later road.
@@ -359,11 +390,31 @@ export class WorldView {
    * Fallen items lie on the road: after the tumble they pop up ahead with a little bounce, then
    * turn slowly to be seen.
    */
-  private syncFallen(dt: number, fallen: readonly FallenItem[]): void {
+  private syncFallen(dt: number, fallen: readonly FallenItem[], catchCount: number): void {
+    const caught = catchCount !== this.catchesSeen;
+    this.catchesSeen = catchCount;
     for (const [id, view] of this.fallenViews) {
       if (fallen.some((item) => item.id === id)) continue;
-      view.root.removeFromParent();
       this.fallenViews.delete(id);
+      // Picked up: it flies into the vehicle; passed by: it simply goes (it shows up again farther on).
+      if (caught) this.catches.push({ root: view.root, age: 0, from: view.root.position.clone() });
+      else view.root.removeFromParent();
+    }
+    const target = this.vehicle.root.position;
+    for (const flight of [...this.catches]) {
+      flight.age += dt;
+      const t = Math.min(1, flight.age / CATCH.duration);
+      const eased = t * t * (3 - 2 * t);
+      flight.root.position.set(
+        flight.from.x + (target.x - flight.from.x) * eased,
+        flight.from.y + (target.y + CATCH.bed - flight.from.y) * eased + CATCH.arc * Math.sin(Math.PI * t),
+        flight.from.z + (target.z - flight.from.z) * eased,
+      );
+      flight.root.scale.setScalar(FALLEN.scale * (1 + (CATCH.endScale - 1) * eased));
+      if (t >= 1) {
+        flight.root.removeFromParent();
+        this.catches.splice(this.catches.indexOf(flight), 1);
+      }
     }
     for (const item of fallen) {
       let view = this.fallenViews.get(item.id);
@@ -398,13 +449,15 @@ export class WorldView {
     // Model geometries belong to the model library and stay loaded for the next world.
     this.vehicle.root.removeFromParent();
     for (const client of this.clients) client.shop.root.removeFromParent();
-    this.delight.stop();
     this.village.dispose();
     this.splash.dispose();
+    this.honkWaves.dispose();
+    this.confetti.dispose();
     for (const client of this.clients) client.keeper.dispose();
     for (const view of this.fallenViews.values()) view.root.removeFromParent();
     this.fallenViews.clear();
     for (const tumble of this.tumbles) tumble.root.removeFromParent();
+    for (const flight of this.catches) flight.root.removeFromParent();
     this.tumbles.length = 0;
     for (const client of this.clients) client.shop.dispose();
     this.vehicle.dispose();
@@ -443,6 +496,12 @@ export class WorldView {
     }
   }
 
+  /** Surface of the road that leads into piece `id` (its predecessor), if known. */
+  private previousSurface(id: string): Surface | null {
+    const before = this.network.segmentIds.map((other) => this.network.segment(other)).find((segment) => successors(segment).includes(id));
+    return before ? (before.surface ?? 'asphalt') : null;
+  }
+
   private build(id: string): PieceView {
     const def = this.network.segment(id);
     const path = this.network.path(id);
@@ -460,6 +519,7 @@ export class WorldView {
         siblings,
         depot: distance(start, { x: 0, z: 0 }) < 0.01,
         stationStopMargin: GAMEPLAY.arrivalStopMargin,
+        previousSurface: this.previousSurface(id),
       },
       this.materials,
       this.models,
@@ -534,7 +594,9 @@ export class WorldView {
     if (this.vehicleId === 'train' || end.onward) {
       // The track (or a tour's road) runs on past the stop, so the shop stands beside it.
       const centre = stationCentre(path, GAMEPLAY.arrivalStopMargin);
-      place(shop.root, sideways(centre, STATION_SHOP_SIDE), FACE_TRACK_FROM_LEFT);
+      // The counter and the display stand on the ground behind the platform (or the verge), never in it.
+      const edge = this.vehicleId === 'train' ? PLATFORM_SIDE - PLATFORM_WIDTH / 2 : -(DRIVING.vergeLateral + TRUCK_HALF_WIDTH);
+      place(shop.root, sideways(centre, edge - SHOP_FURNITURE_GAP - shop.frontReach), FACE_TRACK_FROM_LEFT);
       place(keeper.root, sideways(poseOnPath(path, path.length - GAMEPLAY.arrivalStopMargin), this.vehicleId === 'train' ? STATION_KEEPER_SIDE : ROADSIDE_KEEPER_SIDE), FACE_TRACK_FROM_LEFT);
       if (this.vehicleId === 'train') keeper.root.position.y = PLATFORM_HEIGHT;
     } else {
@@ -567,6 +629,7 @@ export class WorldView {
 }
 
 const WORLD_POSITION = new Vector3();
+const UNLOAD_FROM = new Vector3();
 
 /** Centre line points of a path, every metre. */
 function samples(path: { length: number; pointAt(s: number): Vec2 }): Vec2[] {

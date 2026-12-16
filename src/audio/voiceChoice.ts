@@ -12,7 +12,7 @@ type VoiceChoiceConfig = typeof AUDIO.voiceChoice;
 const plain = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** How well a voice suits a young child, or null when it does not speak French. */
-export function voiceScore(voice: VoiceInfo, lang: string = AUDIO.speechFallback.lang, config: VoiceChoiceConfig = AUDIO.voiceChoice): number | null {
+export function voiceScore(voice: VoiceInfo, lang: string = AUDIO.speech.lang, config: VoiceChoiceConfig = AUDIO.voiceChoice): number | null {
   const voiceLang = voice.lang.replace('_', '-').toLowerCase();
   const wanted = lang.toLowerCase();
   if (!voiceLang.startsWith(wanted.slice(0, 2))) return null;
@@ -32,7 +32,7 @@ export function voiceScore(voice: VoiceInfo, lang: string = AUDIO.speechFallback
  * The most natural French voice available, or null (the browser then picks one for the language).
  * With `localOnly`, voices that need the network are left out (they go silent offline).
  */
-export function pickVoice<V extends VoiceInfo>(voices: readonly V[], localOnly = false, lang: string = AUDIO.speechFallback.lang, config: VoiceChoiceConfig = AUDIO.voiceChoice): V | null {
+export function pickVoice<V extends VoiceInfo>(voices: readonly V[], localOnly = false, lang: string = AUDIO.speech.lang, config: VoiceChoiceConfig = AUDIO.voiceChoice): V | null {
   let best: V | null = null;
   let bestScore = -Infinity;
   for (const voice of voices) {

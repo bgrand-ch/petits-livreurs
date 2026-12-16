@@ -106,10 +106,10 @@ export class RouteGenerator {
     return this.startId;
   }
 
-  /** Starts a fresh route from the depot (origin, facing +Z). */
-  reset(seed: number): void {
+  /** Starts a fresh route from the depot (origin, facing +Z); `snow: false` keeps it green. */
+  reset(seed: number, { snow = true }: { readonly snow?: boolean } = {}): void {
     this.random = seededRandom(seed);
-    this.ambianceName = pickWeighted(this.random, this.world.ambiances);
+    this.ambianceName = pickWeighted(this.random, snow ? this.world.ambiances : { ...this.world.ambiances, winter: 0 });
     this.ambiance = AMBIANCES[this.ambianceName];
     this.network.clear();
     this.pending.clear();
@@ -254,7 +254,7 @@ export class RouteGenerator {
           return { kind: 'destination', sign: target, onward };
         }
         if (this.spec.vehicle !== 'train') return { kind: 'destination', sign: target };
-        // The rails go on past the station: holding A through it makes an extra lap (GDD §8.4).
+        // The rails go on past the station: holding ↑ through it makes an extra lap (GDD §8.4).
         const lap = this.newId();
         this.pending.set(lap, { kind: 'lap', start: end, left: LAP_PIECES });
         return { kind: 'destination', sign: target, passNext: lap };

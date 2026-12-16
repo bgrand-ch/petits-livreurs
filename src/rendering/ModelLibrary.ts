@@ -13,7 +13,7 @@ import {
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MATERIAL_COLOURS, MODEL_MATERIAL_COLOURS, modelUrl, type ModelSpec } from '../config/models';
+import { BUILDING_REPAINTS, isBuilding, MATERIAL_COLOURS, MODEL_MATERIAL_COLOURS, modelUrl, type ModelSpec } from '../config/models';
 import { curved } from './curvedWorld';
 
 interface LoadedModel {
@@ -43,6 +43,8 @@ export class ModelLibrary implements ModelSource {
   private readonly materials = new Map<Material, MeshLambertMaterial>();
   private readonly tinted = new Map<string, MeshLambertMaterial>();
   private readonly ownTextures: Texture[] = [];
+  /** Repainted atlas of each building pack, shared by all its buildings. */
+  private readonly buildingAtlases = new Map<string, CanvasTexture>();
 
   /** Loads every model of `specs` (each file once). Rejects if a file is missing. */
   static async load(specs: readonly ModelSpec[]): Promise<ModelLibrary> {
@@ -130,11 +132,27 @@ export class ModelLibrary implements ModelSource {
       const base = tint ? new Color(tint) : (color?.clone() ?? new Color('#ffffff'));
       // Kenney's untextured (unlit) kits store sRGB colours where glTF expects linear ones.
       if (!tint && !map && source.type === 'MeshBasicMaterial') base.convertSRGBToLinear();
-      material = curved(new MeshLambertMaterial({ map: map ?? null, color: base }));
+      material = curved(new MeshLambertMaterial({ map: map && isBuilding(model) ? this.buildingAtlas(model, map) : (map ?? null), color: base }));
       this.materials.set(source, material);
       source.dispose();
     }
     return material;
+  }
+
+  private buildingAtlas(model: string, source: Texture): CanvasTexture {
+    const pack = model.slice(0, model.indexOf('/'));
+    let atlas = this.buildingAtlases.get(pack);
+    if (!atlas) {
+      const { width, height } = source.image as { width: number; height: number };
+      atlas = recolouredAtlas(
+        source,
+        BUILDING_REPAINTS.map(({ u, v, colour }) => ({ texel: { x: Math.floor(u * width), y: Math.floor(v * height) }, colour })),
+      );
+      this.buildingAtlases.set(pack, atlas);
+      this.ownTextures.push(atlas);
+    }
+    source.dispose();
+    return atlas;
   }
 
   private tintedMaterial(base: MeshLambertMaterial, texels: readonly Texel[], colour: string): MeshLambertMaterial {
@@ -142,7 +160,7 @@ export class ModelLibrary implements ModelSource {
     const key = `${base.uuid}:${texels.map((t) => `${t.x},${t.y}`).join(';')}:${colour}`;
     let material = this.tinted.get(key);
     if (!material) {
-      const map = recolouredAtlas(base.map, texels, colour);
+      const map = recolouredAtlas(base.map, texels.map((texel) => ({ texel, colour })));
       this.ownTextures.push(map);
       material = curved(new MeshLambertMaterial({ map, color: base.color.clone() }));
       this.tinted.set(key, material);
@@ -205,11 +223,11 @@ function paintTexels(root: Object3D, material: MeshLambertMaterial, count: numbe
 const SWATCH_STEP = 12;
 
 /**
- * A copy of the atlas where the paint swatch becomes `colour`. Kenney atlases are made of
+ * A copy of the atlas where the swatch of each texel becomes its `colour`. Kenney atlases are made of
  * shaded swatches (gradients), so the swatch is grown from the paint texel through gently
  * changing neighbours, and each pixel keeps its shading relative to the texel.
  */
-function recolouredAtlas(atlas: Texture, texels: readonly Texel[], colour: string): CanvasTexture {
+function recolouredAtlas(atlas: Texture, repaints: ReadonlyArray<{ readonly texel: Texel; readonly colour: string }>): CanvasTexture {
   const image = atlas.image as CanvasImageSource & { width: number; height: number };
   const canvas = document.createElement('canvas');
   const width = (canvas.width = image.width);
@@ -219,15 +237,16 @@ function recolouredAtlas(atlas: Texture, texels: readonly Texel[], colour: strin
   const pixels = context.getImageData(0, 0, width, height);
   const data = pixels.data;
   const luma = (i: number): number => 0.3 * data[i * 4]! + 0.59 * data[i * 4 + 1]! + 0.11 * data[i * 4 + 2]!;
-  const hex = new Color(colour).getHex(); // sRGB bytes, like the atlas pixels
-  const target = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
   const shades = new Float32Array(width * height).fill(-1);
-  for (const texel of texels) {
+  const colours = new Uint32Array(width * height);
+  for (const { texel, colour } of repaints) {
+    const hex = new Color(colour).getHex(); // sRGB bytes, like the atlas pixels
     // UV v runs upwards with flipY, downwards in the image otherwise (glTF textures are not flipped).
     const seed = (atlas.flipY ? height - 1 - texel.y : texel.y) * width + texel.x;
     const reference = Math.max(1, luma(seed));
     const stack = [seed];
     shades[seed] = luma(seed) / reference;
+    colours[seed] = hex;
     while (stack.length > 0) {
       const i = stack.pop()!;
       const x = i % width;
@@ -235,6 +254,7 @@ function recolouredAtlas(atlas: Texture, texels: readonly Texel[], colour: strin
         if (n < 0 || n >= width * height || shades[n]! >= 0) continue;
         if (Math.max(Math.abs(data[n * 4]! - data[i * 4]!), Math.abs(data[n * 4 + 1]! - data[i * 4 + 1]!), Math.abs(data[n * 4 + 2]! - data[i * 4 + 2]!)) > SWATCH_STEP) continue;
         shades[n] = luma(n) / reference;
+        colours[n] = hex;
         stack.push(n);
       }
     }
@@ -242,7 +262,7 @@ function recolouredAtlas(atlas: Texture, texels: readonly Texel[], colour: strin
   for (let i = 0; i < shades.length; i++) {
     const shade = shades[i]!;
     if (shade < 0) continue;
-    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.min(255, Math.round(target[c]! * shade));
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.min(255, Math.round(((colours[i]! >> (16 - 8 * c)) & 255) * shade));
   }
   context.putImageData(pixels, 0, 0);
   const texture = new CanvasTexture(canvas);

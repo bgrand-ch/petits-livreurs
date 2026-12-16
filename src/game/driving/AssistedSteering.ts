@@ -107,7 +107,7 @@ function activeStop(state: DriveState, command: DriveCommand): number | null {
 }
 
 /**
- * A held raises the chosen speed, B lowers it, gradually; released, it stays a few seconds, then
+ * ↑ held raises the chosen speed, ↓ lowers it, gradually; released, it stays a few seconds, then
  * glides back to the standard speed.
  */
 function nextChosenSpeed(state: DriveState, command: DriveCommand, config: DrivingConfig, dt: number): number {

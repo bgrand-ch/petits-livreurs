@@ -1,8 +1,14 @@
-import { PRODUCTS, SHOPS, type ShopId } from '../catalog/catalog';
+import { KEEPERS, PRODUCTS, SHOPS, type KeeperId, type ProductId, type ShopId } from '../catalog/catalog';
 import type { OrderLine } from '../inventory/Inventory';
+import type { AnimalSpecies } from '../mission/Mission';
+import type { FriendId } from '../progression/friends';
+import type { GarageTab } from '../progression/Garage';
+import type { Device } from '../../config/input';
+
 /**
  * Voice lines (player-facing, French). Short, calm and positive (GDD §10.3, §12.4, §14.3).
- * The id is also the recorded file name: assets/audio/voices/<id>.mp3
+ * Said by the browser's speech synthesis. {a} is the action key of the device in use: say
+ * these lines through `lineText`.
  */
 export const LINES = {
   // Shared by every mission
@@ -11,7 +17,7 @@ export const LINES = {
   letsGo: 'En route !',
   letsGoTrain: 'Tchou tchou ! En route !',
   rightWay: 'Bravo, tu as trouvé le bon chemin !',
-  deliverPrompt: 'Appuie sur A pour livrer la commande.',
+  deliverPrompt: 'Appuie sur {a} pour livrer la commande.',
   anotherLap: 'On refait un petit tour !',
   cargoFell: 'Oups, quelque chose est tombé ! Passe dessus pour le ramasser.',
   cargoCaught: 'Bravo, tu l’as rattrapé !',
@@ -29,11 +35,11 @@ export const LINES = {
 
   // Training (user request: "Entraînement"): one button at a time, the train first, then the van
   trainingWelcome: 'On s’entraîne ! D’abord avec le train.',
-  trainingAccelerate: 'Appuie sur A pour aller plus vite !',
-  trainingSlowDown: 'Appuie sur B pour ralentir.',
-  trainingHorn: 'Appuie sur X pour dire bonjour !',
+  trainingAccelerate: 'Appuie sur la flèche du haut pour aller plus vite !',
+  trainingSlowDown: 'Appuie sur la flèche du bas pour ralentir.',
+  trainingHorn: 'Appuie sur {a} pour dire bonjour !',
   trainingVan: 'Maintenant, on prend la camionnette !',
-  trainingSteer: 'Pousse à gauche ou à droite pour tourner.',
+  trainingSteer: 'Appuie sur les flèches, à gauche ou à droite, pour tourner.',
   trainingFork: 'Choisis un chemin avec les flèches.',
   trainingPickUp: 'Un colis sur la route ! Roule dessus pour le ramasser.',
   trainingGood: 'Bravo !',
@@ -123,6 +129,12 @@ export const LINES = {
 
 export type LineId = keyof typeof LINES;
 
+/** How the voice names the action key, as printed on each kind of device. */
+const ACTION_KEY_NAMES: Readonly<Record<Device, string>> = { xbox: 'A', nintendo: 'A', playstation: 'la croix', keyboard: 'la barre d’espace' };
+
+/** A line as said to a child who plays with `device`. */
+export const lineText = (line: LineId, device: Device): string => LINES[line].replace('{a}', ACTION_KEY_NAMES[device]);
+
 const COUNT_LINES: readonly LineId[] = ['count1', 'count2', 'count3', 'count4', 'count5'];
 
 /** Largest order a mission may ask for: the voice counts every delivered item. */
@@ -153,8 +165,58 @@ function goodsList(order: readonly OrderLine[]): string {
  * which goods go where ("Pour le glacier, deux glaces. Pour la confiserie, un donut.").
  */
 export function tourSentence(stops: readonly { readonly shop: ShopId; readonly order: readonly OrderLine[] }[]): string {
-  return stops.map(({ shop, order }) => `Pour ${SHOPS[shop].name.charAt(0).toLowerCase()}${SHOPS[shop].name.slice(1)}, ${goodsList(order)}.`).join(' ');
+  return stops.map(({ shop, order }) => `Pour ${lowerFirst(SHOPS[shop].name)}, ${goodsList(order)}.`).join(' ');
 }
 
 /** Counting line for 1..5, or null beyond (embodied counting, appendix A3). */
 export const countLine = (n: number): LineId | null => COUNT_LINES[n - 1] ?? null;
+
+// ---- Menu labels (user request: everything audio-guided) --------------------------------------
+// What is selected in a menu is said once the child rests on it: a short name, never a sentence.
+
+export const MENU_WORDS = {
+  training: 'L’entraînement',
+  pause: 'Pause',
+  noMascot: 'Pas de mascotte',
+} as const;
+
+export const TAB_LABELS: Readonly<Record<GarageTab, string>> = {
+  colour: 'Les couleurs',
+  mascot: 'Les mascottes',
+  friends: 'Mes amis',
+  letters: 'Mes lettres',
+};
+
+/**
+ * The vehicle colours, in the order of `PALETTE.vehicleColours`. Only the simple colours a young
+ * child learns (user request): two shades may share a name, the picture tells them apart.
+ */
+export const COLOUR_NAMES = ['Orange', 'Bleu', 'Vert', 'Jaune', 'Violet', 'Rose', 'Vert', 'Marron', 'Bleu'] as const;
+
+const ANIMAL_NAMES: Readonly<Record<AnimalSpecies | 'parrot' | 'fish', string>> = {
+  cat: 'Le chat',
+  dog: 'Le chien',
+  chick: 'Le poussin',
+  pig: 'Le cochon',
+  cow: 'La vache',
+  deer: 'Le cerf',
+  beaver: 'Le castor',
+  hog: 'Le sanglier',
+  elephant: 'L’éléphant',
+  penguin: 'Le pingouin',
+  parrot: 'Le perroquet',
+  fish: 'Le poisson',
+};
+
+const NUMBER_WORDS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six'] as const;
+
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** "Monsieur Lion, le glacier". */
+export const missionLabel = (keeper: KeeperId, shop: ShopId): string => `${KEEPERS[keeper].name}, ${lowerFirst(SHOPS[shop].name)}`;
+/** "Niveau deux". */
+export const levelLabel = (level: number): string => `Niveau ${NUMBER_WORDS[level] ?? level}`;
+/** "Un croissant". */
+export const productLabel = (product: ProductId): string => PRODUCTS[product].one.charAt(0).toUpperCase() + PRODUCTS[product].one.slice(1);
+/** A friend of the album or a mascot: "Madame Girafe", "La vache". */
+export const friendLabel = (friend: FriendId): string => (friend in KEEPERS ? KEEPERS[friend as KeeperId].name : ANIMAL_NAMES[friend as AnimalSpecies | 'parrot' | 'fish']);

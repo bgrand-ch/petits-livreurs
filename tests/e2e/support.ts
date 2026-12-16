@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /** Standard-mapping button indexes (GDD §9.3). */
-export const PAD = { A: 0, B: 1, X: 2, Y: 3, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
+export const PAD = { A: 0, B: 1, Y: 3, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
 
 export interface Snapshot {
   state: string;
@@ -46,6 +46,8 @@ export interface Snapshot {
   choicesVisible: boolean;
   stars: number;
   gamepads: number;
+  /** What the keys on screen belong to (the device used last). */
+  device: 'xbox' | 'playstation' | 'nintendo' | 'keyboard';
   maxLateral: number;
   vergeLateral: number;
   roadHalfWidth: number;
@@ -212,7 +214,7 @@ export async function chooseAtFork(page: Page, which: 'right' | 'wrong'): Promis
 /** Honks every few frames until a friendly animal waves, or gives up quietly. */
 export async function honkUntilAnimalWaves(page: Page, attempts = 40): Promise<boolean> {
   for (let i = 0; i < attempts; i++) {
-    await press(page, PAD.X);
+    await press(page, PAD.A);
     if ((await snapshot(page)).wavingAnimals.length > 0) return true;
   }
   return false;

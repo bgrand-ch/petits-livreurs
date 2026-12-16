@@ -3,6 +3,8 @@ import type { FriendId } from '../game/progression/friends';
 import { PALETTE } from '../config/palette';
 import type { LetterProgress } from '../game/progression/learning';
 import { iconPath, vectorIconPath } from '../config/icons';
+import type { Device } from '../config/input';
+import type { Button } from '../input/InputActions';
 import { KEEPERS, PRODUCT_IDS, SHOP_IDS, shopWithSymbol, type KeeperId, type ProductId, type ShopId, type SymbolId } from '../game/catalog/catalog';
 
 /**
@@ -24,13 +26,11 @@ export const STAR_ICON = vectorIconPath('ui/star');
 
 /**
  * Actions on buttons: flat 2D pictograms of one style (Kenney Game Icons), drawn in the UI ink
- * (`ink` class). Objects (products, characters, vehicles) are 3D renders; actions never are.
+ * (`PALETTE.uiInk`, in the files themselves; the `ink` class only sizes them). Objects (products, characters, vehicles) are 3D renders; actions never are.
  */
 export const PLAY_ICON = iconPath('actions/play');
 export const REPLAY_ICON = iconPath('actions/return');
 export const MAP_ICON = iconPath('actions/home');
-/** The garage: decorate the vehicle (stickers and colours). */
-export const GARAGE_ICON = iconPath('actions/garage');
 export const PAUSE_ICON = iconPath('actions/pause');
 /** A loaded item of the order is ticked: a green disc with a white check. */
 export const CHECK_ICON = svg(`
@@ -41,7 +41,7 @@ export const FRIENDS_ICON = iconPath('actions/friends');
 /** The optional little tune, on or off (pause screen, button Y). */
 export const MUSIC_ON_ICON = iconPath('actions/music-on');
 export const MUSIC_OFF_ICON = iconPath('actions/music-off');
-/** Directions (carousel, forks, garage rows, road signs): the same flat pictograms. */
+/** Directions of the roads (forks, road signs), not keys: flat pictograms, the same on both. */
 export const ARROW_LEFT_ICON = iconPath('actions/arrow-left');
 export const ARROW_RIGHT_ICON = iconPath('actions/arrow-right');
 export const ARROW_UP_ICON = iconPath('actions/arrow-up');
@@ -54,17 +54,21 @@ export const SIDE_ARROW_ICONS: Readonly<Record<'left' | 'middle' | 'right', stri
   right: ARROW_RIGHT_ICON,
 };
 
-/** Gamepad buttons, from Kenney's Input Prompts pack (Xbox layout: the standard gamepad mapping). */
-export const BUTTON_A_ICON = vectorIconPath('buttons/a');
-export const BUTTON_B_ICON = vectorIconPath('buttons/b');
-export const BUTTON_X_ICON = vectorIconPath('buttons/x');
-export const BUTTON_Y_ICON = vectorIconPath('buttons/y');
+/**
+ * The key to press for a button, as printed on the device in use (Kenney's Input Prompts pack):
+ * round on a gamepad, square on the keyboard, always in relief (an action's picture is flat). Every gamepad shares the same four arrows.
+ */
+export const keyIcon = (device: Device, button: Button): string =>
+  vectorIconPath(`keys/${device !== 'keyboard' && ARROW_BUTTONS.includes(button) ? 'pad' : device}/${button}`);
+const ARROW_BUTTONS: readonly Button[] = ['up', 'down', 'left', 'right'];
 
-/** Gamepad and keyboard arrow keys, from the Input Prompts pack (white: drawn with the `ink` class). */
-export const GAMEPAD_ICON = iconPath('actions/gamepad');
+/** "A gamepad or the keyboard" (corner hint), from the Input Prompts pack. */
+export const GAMEPAD_ICON = vectorIconPath('input/gamepad');
+/** The gamepad in use was unplugged: a gamepad with a cross. */
+export const GAMEPAD_LOST_ICON = vectorIconPath('input/gamepad-lost');
+export const ARROW_KEYS_ICON = vectorIconPath('input/arrow-keys');
 /** The training's carousel card: a 3D traffic cone, like the keepers' portraits. */
 export const TRAINING_ICON = iconPath('actions/training');
-export const KEY_ICONS = [vectorIconPath('input/key-left'), vectorIconPath('input/key-up'), vectorIconPath('input/key-right')] as const;
 
 /** The vehicle pictures, in each colour of the journal (rendered from the pack models). */
 const vehicleIcon = (vehicle: 'truck' | 'train', colour: string): string =>
@@ -134,15 +138,16 @@ export const colourSwatchIcon = (colour: string | null): string =>
 
 
 /**
+ * The garage button (decorate the vehicle) shows the palette of its first tab.
  * Garage tabs as flat 2D silhouettes in the Game Icons style (solid dark shapes, rounded): the
  * same family as the friends tab and every action pictogram (user feedback: tabs are menu
  * buttons, never 3D pictures). The pack has no palette nor animal head, so these two are drawn.
  */
 export const COLOUR_TAB_ICON = svg(`
-  <path fill="#000" fill-rule="evenodd" d="M50 10 C26 10 8 27 8 48 C8 69 24 86 44 86 C52 86 54 80 51 75 C48 70 51 64 58 64 L68 64 C82 64 92 55 92 42 C92 23 73 10 50 10 Z
+  <path fill="${PALETTE.uiInk}" fill-rule="evenodd" d="M50 10 C26 10 8 27 8 48 C8 69 24 86 44 86 C52 86 54 80 51 75 C48 70 51 64 58 64 L68 64 C82 64 92 55 92 42 C92 23 73 10 50 10 Z
     M30 52 A7 7 0 1 0 30.1 52 Z M34 32 A7 7 0 1 0 34.1 32 Z M53 24 A7 7 0 1 0 53.1 24 Z M71 35 A7 7 0 1 0 71.1 35 Z"/>`);
 export const MASCOT_TAB_ICON = svg(`
-  <path fill="#000" fill-rule="evenodd" d="M24 14 A12 12 0 1 1 23.9 14 Z M76 14 A12 12 0 1 1 75.9 14 Z
+  <path fill="${PALETTE.uiInk}" fill-rule="evenodd" d="M24 14 A12 12 0 1 1 23.9 14 Z M76 14 A12 12 0 1 1 75.9 14 Z
     M50 26 C28 26 14 42 14 60 C14 78 30 90 50 90 C70 90 86 78 86 60 C86 42 72 26 50 26 Z
     M37 52 A6 6 0 1 0 37.1 52 Z M63 52 A6 6 0 1 0 63.1 52 Z M50 64 C45 64 42 67 42 70 C42 74 46 77 50 77 C54 77 58 74 58 70 C58 67 55 64 50 64 Z"/>`);
 

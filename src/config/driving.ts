@@ -16,7 +16,7 @@ export const DRIVING = {
 
   /**
    * The child chooses the speed (user request 15/12/2026), and it is kept when the button is
-   * released: holding A raises it gradually up to `maxSpeed`, holding B lowers it gradually down
+   * released: holding ↑ raises it gradually up to `maxSpeed`, holding ↓ lowers it gradually down
    * to `minSpeed`, a walking pace to look at the countryside. Never zero: the vehicle always moves
    * (§31). The real speed then follows softly, so the child feels it speed up and slow down.
    */
@@ -27,15 +27,15 @@ export const DRIVING = {
   /** Top speed. */
   maxSpeed: 6.2,
   /**
-   * A few seconds after the last press on A or B, the chosen speed glides back to the standard
+   * A few seconds after the last press on ↑ or ↓, the chosen speed glides back to the standard
    * one (user request): a child who changed speed by accident is never stuck too fast or too slow.
    */
   speedReturnDelay: 4,
   /** How fast it glides back (m/s per s). */
   speedReturnRate: 0.7,
-  /** How fast holding A (or ↑) raises the chosen speed (m/s per s): lively, standard to top in 1.6 s (≥ 1.5 s, §31). */
+  /** How fast holding ↑ raises the chosen speed (m/s per s): lively, standard to top in 1.6 s (≥ 1.5 s, §31). */
   throttleRate: 2,
-  /** How fast holding B lowers the chosen speed (m/s per s). */
+  /** How fast holding ↓ lowers the chosen speed (m/s per s). */
   slowDownRate: 1.5,
   /** The real speed follows the chosen one: acceleration (≥ 1.5 s to top speed, §31)… */
   acceleration: 2.4,

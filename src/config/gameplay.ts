@@ -37,10 +37,10 @@ export const GAMEPLAY = {
    */
   departDelay: 2.2,
   /**
-   * The keeper enjoys the delivery first (eats, puts the flowers in a vase or plays, seconds per style), then hops for
-   * joy; only then does the star card appear, so the child sees the whole scene (user feedback).
+   * Once everything lies on the counter, the keeper hops for joy (seconds); only then does the star
+   * card appear, so the child sees the happy keeper (user feedback: no eating or playing scene).
    */
-  delight: { eat: 2.8, arrange: 3.4, play: 3.6, joy: 1.2 },
+  keeperJoy: 2,
   /** Celebration duration before the choices appear (≤ 4 s, §31). */
   celebrationDuration: 2.5,
   /** A train may pass its station this many times (extra lap); after that the stop is assisted. */
@@ -55,12 +55,17 @@ export const GAMEPLAY = {
     approach: 20,
     stopBefore: 3,
     barriersDown: 0.8,
-    /** The little train comes from far along the long railway: a calm speed, never a rush. */
+    /** The little train appears and disappears this far from the road (m), far enough to roll in calmly. */
+    trainRun: 35,
+    /** About 5.5 m/s: slow enough for a child to watch it pass (user feedback: it was twice as fast). */
     trainFrom: 0.8,
-    trainTo: 7,
-    barriersUp: 7.8,
-    duration: 8.2,
-    cues: [{ at: 0, effect: 'bell', line: 'crossingWait' }, { at: 3.4, effect: 'whistle' }] as readonly ShowCue[],
+    trainTo: 13.5,
+    /** The train has left the road: the barriers go up and the truck goes on while it rolls away. */
+    barriersLift: 8.6,
+    release: 9.6,
+    duration: 13.5,
+    /** It whistles from afar, once the sentence is over, then again just before the road. */
+    cues: [{ at: 0, effect: 'bell', line: 'crossingWait' }, { at: 4, effect: 'whistle' }, { at: 6.4, effect: 'whistle' }] as readonly ShowCue[],
   },
   /**
    * Car wash (user feedback: the foam was too short to understand). The van stops in the middle
@@ -72,6 +77,7 @@ export const GAMEPLAY = {
     anchor: 'middle' as ShowAnchor,
     approach: 10,
     stopBefore: 0,
+    release: 9,
     duration: 9,
     foam: { from: 1.2, full: 2.8, rinse: 5.8, gone: 7.2 },
     scrub: { from: 2.8, to: 5.8 },
@@ -92,7 +98,7 @@ export const GAMEPLAY = {
    * itself after `autoPassAfter`, and a fork waiting too long picks a road by itself.
    */
   training: {
-    /** Holding A (or B) this long passes the "go faster" (or "slow down") step. */
+    /** Holding ↑ (or ↓) this long passes the "go faster" (or "slow down") step. */
     holdToPass: 1,
     /** Steering this long passes the steering step. */
     steerToPass: 0.8,
@@ -100,10 +106,22 @@ export const GAMEPLAY = {
     autoPassAfter: 14,
     /** Pause after a "bravo", before the next button: at least 3 s between two sentences (§31). */
     between: 3.2,
+    /**
+     * One rule for the whole training (user request): the tick of a success stays until the next
+     * goal on the road (an animal to honk at, the fork, the parcel) is this near (m, more than the fork's decision zone),
+     * or `longestBravo` seconds anyway. A button step has no goal on the road: it follows `between`.
+     */
+    goalApproach: 25,
+    longestBravo: 25,
+    /** The parcel is put this far ahead (m) as soon as the step before it succeeds, as far as the road allows. */
+    parcelAhead: 40,
     /** The parcel put on the road for the pick-up step. */
     parcel: 'iceCream' as ProductId,
-    /** After the last step: "you are ready!", then back to the menu. */
-    finish: 4,
+    /**
+     * After the last step: "you are ready!" with the star card of a mission's end; its button shows
+     * after this delay and B (or A) takes the child to the village (user feedback: no sudden jump to the menu).
+     */
+    finish: 2.5,
   },
   /**
    * The level ladder (`config/levels.ts`): the next level opens after this many successes at the
@@ -120,8 +138,10 @@ export const GAMEPLAY = {
   /**
    * Honking within this distance of a friendly animal makes it wave (appendix A4), and puts it
    * in the album: the little challenge (user request: an animal joins only once honked).
+   * 14 m (was 10): an animal 6.5 m from the road stays in reach over about 25 m of road, so
+   * about 8 s at the usual speed and 4 s at full speed, enough for a 3-year-old to press A.
    */
-  hornReactionRadius: 10,
+  hornReactionRadius: 14,
   /** Length of an animal's slow wave (≥ 2 s, GDD §31). */
   animalReactionDuration: 2.4,
   /** Rest time before the same animal reacts again: one gentle reaction, never a frantic loop. */
