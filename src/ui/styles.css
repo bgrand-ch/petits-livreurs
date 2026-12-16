@@ -119,8 +119,8 @@ body,
 }
 /* Every menu is redrawn when the selection moves: the newly selected tile rises into place
    (400 ms) instead of appearing lifted at once (user feedback). A tile that pulses, hops or
-   wiggles keeps its own animation. */
-.tile.selected:not(.pulse):not(.hop):not(.wiggle) {
+   wiggles keeps its own animation; in a .settled group the selection did not change: no replay. */
+.tile.selected:not(.pulse):not(.hop):not(.wiggle):not(.settled *) {
   animation: tile-rise 400ms ease;
 }
 @keyframes tile-rise {
@@ -698,7 +698,7 @@ body,
     box-shadow: var(--tile-edge-shadow), 0 0 0 1.2vh rgba(255, 226, 140, 0.65);
   }
 }
-/* The one "it counts" hop of the whole UI (a product taken, a colour chosen, the music switched):
+/* The one "it counts" hop of the whole UI (a product taken, the music switched):
    the individual translate/scale properties add to an element's own transform (a selected tile
    stays lifted), so any element can hop. */
 @keyframes hop {
@@ -942,7 +942,7 @@ body,
   max-width: 100%;
 }
 .garage-choices {
-  /* One row of up to six (a strip that scrolls with the selection), as wide as its choices, so
+  /* One row of up to six (a strip that scrolls once the selection reaches its edge), as wide as its choices, so
      the ← → keys always stand right beside them. */
   display: flex;
   flex-wrap: nowrap;

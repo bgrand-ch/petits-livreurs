@@ -48,6 +48,7 @@ import type { Sticker } from '../game/progression/stickers';
 import type { TrainingAction } from '../game/training/training';
 import type { Button } from '../input/InputActions';
 import { icon, Screen, type UiContext } from './Screen';
+import { stripStart } from './strip';
 
 /** Player-facing texts (French). Kept to a strict minimum: the game must work without reading. */
 const TEXT = {
@@ -469,8 +470,10 @@ export class CompleteScreen extends Screen {
  * there is more to discover.
  */
 export class JournalScreen extends Screen {
-  /** Tab and choice shown last time: a new choice in the same tab makes the big picture hop. */
-  private shown: { readonly tab: GarageTab; readonly choice: string } | null = null;
+  /** Tab and choice shown last time: only the tile just selected rises, the other stays still. */
+  private shown: { readonly tab: GarageTab; readonly selected: number } | null = null;
+  /** First choice shown in each tab's row: it scrolls only when the highlight reaches an edge. */
+  private readonly firstShown: Record<GarageTab, number> = { colour: 0, mascot: 0, friends: 0, letters: 0 };
 
   constructor() {
     super('journal');
@@ -494,7 +497,7 @@ export class JournalScreen extends Screen {
     };
     const tabBar = g.tabs.map((tab) => `<div class="tile garage-tab${g.tab === tab ? ' selected' : ''}" data-testid="garage-tab" data-tab="${tab}">${tabs[tab]}</div>`).join('');
 
-    // Every tab is one row: a carousel strip of a few choices that follows the selection (user
+    // Every tab is one row: a carousel strip of a few choices, scrolled from its edges (user
     // feedback: "quand il y a beaucoup, un carrousel"); one "?" at the end while more are to come.
     let items: string[];
     let selected: number;
@@ -530,7 +533,8 @@ export class JournalScreen extends Screen {
       complete = g.friendOptions.length >= FRIEND_IDS.length;
     }
     if (!complete) items.push(more);
-    const first = Math.max(0, Math.min(items.length - STRIP_SIZE, selected - Math.floor(STRIP_SIZE / 2)));
+    const first = stripStart(this.firstShown[g.tab], selected, items.length, STRIP_SIZE, !complete);
+    this.firstShown[g.tab] = first;
     const content = items.slice(first, first + STRIP_SIZE).join('');
     const canLeft = selected > 0;
     const canRight = selected < items.length - (complete ? 1 : 2);
@@ -538,10 +542,11 @@ export class JournalScreen extends Screen {
     // The big picture: the vehicle as decorated; in the album, the friend picked, close up.
     const friend = g.tab === 'friends' ? g.friend : null;
     const letter = g.tab === 'letters' ? g.letter : null;
-    // The colour, the mascot or the friend picked changed (not the tab): the big picture hops.
-    const choice = [c.vehicleColour, c.roofSticker?.id ?? '', friend ?? '', letter ?? ''].join('|');
-    const hop = this.shown !== null && this.shown.tab === g.tab && this.shown.choice !== choice;
-    this.shown = { tab: g.tab, choice };
+    // One animation per press (user feedback): the tab or the choice just selected rises, nothing else.
+    const tabMoved = this.shown !== null && this.shown.tab !== g.tab;
+    const choiceMoved = this.shown !== null && !tabMoved && this.shown.selected !== selected;
+    this.shown = { tab: g.tab, selected };
+    const settled = (moved: boolean): string => (moved ? '' : ' settled');
     const preview = friend
       ? icon(friendIcon(friend), 'icon portrait')
       : letter
@@ -553,11 +558,11 @@ export class JournalScreen extends Screen {
     this.element.innerHTML = `
       <div class="panel garage">
         <div class="garage-tab-keys">${key('up', tabIndex > 0)}${key('down', tabIndex < g.tabs.length - 1)}</div>
-        <div class="garage-tabs">${tabBar}</div>
+        <div class="garage-tabs${settled(tabMoved)}">${tabBar}</div>
         <div class="garage-main">
-          <div class="garage-preview${hop ? ' hop' : ''}">${preview}</div>
+          <div class="garage-preview">${preview}</div>
           <div class="garage-row">
-            ${key('left', canLeft)}<div class="garage-choices">${content}</div>${key('right', canRight)}
+            ${key('left', canLeft)}<div class="garage-choices${settled(choiceMoved)}">${content}</div>${key('right', canRight)}
           </div>
         </div>
       </div>

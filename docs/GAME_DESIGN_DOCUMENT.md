@@ -1242,9 +1242,9 @@ La séquence doit rester courte et ne pas bloquer inutilement le joueur.
 > **Une animation pour chaque action, les mêmes partout** (même date, demande : un enfant sans le son doit tout voir ; animations communes = moins de code). Le vocabulaire :
 > - **Confettis** = une réussite ou un ajout : tout est chargé (interface), un nouvel ami dans l'album (une gerbe en 3D aux mêmes couleurs, `ConfettiBurst`, `PALETTE.confetti`).
 > - **Apparition en grossissant** = une récompense : l'étoile, les nouvelles récompenses, la coche verte de l'entraînement.
-> - **Petit saut** = « c'est pris en compte » : un produit pris au chargement, le grand véhicule du carnet quand on change sa couleur ou sa mascotte, l'ami choisi dans l'album, l'icône de la musique en pause. Une seule animation CSS, qui s'ajoute à la position de n'importe quel élément.
+> - **Petit saut** = « c'est pris en compte » : un produit pris au chargement, l'icône de la musique en pause. Pas dans le carnet : la grande image change sans bouger (retour de test du 16/12/2026 : trop d'animations). Une seule animation CSS, qui s'ajoute à la position de n'importe quel élément.
 > - **Vol vers la cargaison, ou depuis elle** : un produit chargé vole vers le véhicule ; un objet ramassé sur la route vole jusque dans la benne ; à la livraison, chaque produit vole de la benne jusqu'à la table du marchand.
-> - **Sélection** = la case se lève et grossit un peu (400 ms) : dans tous les menus, et sur le panneau du bord de route, où la planchette choisie se lève aussi.
+> - **Sélection** = la case se lève et grossit un peu (400 ms) : dans tous les menus, et sur le panneau du bord de route, où la planchette choisie se lève aussi. Seule la case qui vient d'être choisie bouge : dans le carnet, l'onglet déjà sélectionné reste immobile quand on change de choix.
 > - **Ondes** = le klaxon. Les étincelles de la station de lavage restent à part : elles disent « c'est propre ».
 >
 > **Dépose animée** (même date, retour de test : « c'est instantané ») : chaque marchandise comptée arrive sur la table du marchand en petit arc depuis le véhicule, en grandissant jusqu'à sa taille (0,6 s, plus court que l'intervalle entre deux objets).
@@ -1414,7 +1414,7 @@ Ne pas introduire :
 > **Garage en trois onglets** (même date, retour de test : « je comprends rien ici ») : le grand véhicule de l'enfant en haut, et trois onglets empilés à gauche (↑ ↓) : sa **couleur**, la petite **mascotte** sur son toit (un rond barré pour « pas de mascotte »), l'**album des amis**. Une seule rangée de choix à la fois (← →), appliquée tout de suite au grand véhicule ; seulement ce qui est gagné, plus un « ? » quand il reste à découvrir. Le choix du klaxon est retiré : trop abstrait pour la valeur qu'il apportait.
 >
 > **Carnet en carrousels** (même date, retour de test) :
-> - Chaque onglet montre **une seule rangée de 6 choix au plus**, qui défile avec la sélection, comme un carrousel. La rangée et ses deux flèches restent dans la carte (avec 7, la flèche de droite débordait en 16:9) ; une flèche sans rien de son côté garde sa place, invisible.
+> - Chaque onglet montre **une seule rangée de 6 choix au plus**, comme un carrousel. La sélection avance case par case jusqu'au bord sans que la rangée bouge ; au bord, la flèche reste visible s'il y a une suite, et continuer fait défiler la rangée d'une case. Sur le dernier choix gagné, le « ? » se montre. La rangée et ses deux flèches restent dans la carte (avec 7, la flèche de droite débordait en 16:9) ; une flèche sans rien de son côté garde sa place, invisible.
 > - Dans tous les menus, la case nouvellement sélectionnée se lève en 400 ms au lieu d'apparaître déjà levée (chaque menu est redessiné à chaque changement) ; au village, le point du carrousel grossit un peu.
 > - L'album et « mes lettres » n'apparaissent qu'une fois remplis (un ami klaxonné, une lettre suivie) : une page vide avec un « ? » ne dit rien à un enfant.
 
