@@ -22,8 +22,6 @@ export class DialogueManager {
   private label: { readonly text: string; readonly at: number } | null = null;
   private lastEnded = -Infinity;
   private wasSpeaking = false;
-  private enabled = true;
-  private volume: number = AUDIO.volumes.voice;
 
   constructor(
     private readonly player: VoicePlayer,
@@ -36,7 +34,6 @@ export class DialogueManager {
 
   /** Names what is selected in a menu, once the selection rests (replaces a label not said yet). */
   sayLabel(text: string): void {
-    if (!this.enabled) return;
     this.label = { text, at: this.now() };
   }
 
@@ -50,7 +47,6 @@ export class DialogueManager {
   }
 
   private schedule(text: string, priority: boolean): void {
-    if (!this.enabled) return;
     if (priority) {
       this.pending = null;
       this.player.stop();
@@ -86,15 +82,6 @@ export class DialogueManager {
     this.wasSpeaking = false;
   }
 
-  setEnabled(enabled: boolean): void {
-    this.enabled = enabled;
-    if (!enabled) this.stop();
-  }
-
-  setVolume(volume: number): void {
-    this.volume = volume;
-  }
-
   private flush(): void {
     if (this.pending === null || this.player.speaking) return;
     if (this.now() - this.lastEnded < this.minGap) return;
@@ -104,7 +91,7 @@ export class DialogueManager {
   }
 
   private start(text: string): void {
-    this.player.play(text, this.volume);
+    this.player.play(text, AUDIO.volumes.voice);
     this.wasSpeaking = true;
   }
 }

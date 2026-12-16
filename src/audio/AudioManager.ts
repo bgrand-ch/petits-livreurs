@@ -2,8 +2,6 @@ import type { VehicleId } from '../config/driving';
 import { AUDIO, EFFECT_FILES, EFFECTS, type EffectId, MUSIC } from '../config/audio';
 import { playSound } from './synth';
 
-export type VolumeChannel = keyof typeof AUDIO.volumes;
-
 interface Engine {
   readonly oscillators: OscillatorNode[];
   readonly gain: GainNode;
@@ -11,7 +9,7 @@ interface Engine {
 }
 
 /**
- * Web Audio effects with separate voice / effects / music volumes (GDD §14.5, §22).
+ * Web Audio effects and music, at the fixed levels of `AUDIO.volumes` (GDD §14.5, §14.6).
  * Effects are made by `synth.ts`, or Kenney CC0 recordings when listed in EFFECT_FILES; a soft
  * engine hum and a little countryside ambience accompany the driving.
  * Browsers only start audio after a user gesture: `unlock()` is called on the first input.
@@ -19,7 +17,6 @@ interface Engine {
 export class AudioManager {
   private context: AudioContext | null = null;
   private effectsGain: GainNode | null = null;
-  private readonly volumes: Record<VolumeChannel, number> = { ...AUDIO.volumes };
   private readonly buffers = new Map<EffectId, AudioBuffer>();
   private engine: Engine | null = null;
   private nextBird: number = AUDIO.ambience.birdEvery.min;
@@ -33,20 +30,11 @@ export class AudioManager {
     if (!this.context) {
       this.context = new AudioContext();
       this.effectsGain = this.context.createGain();
-      this.effectsGain.gain.value = this.volumes.effects;
+      this.effectsGain.gain.value = AUDIO.volumes.effects;
       this.effectsGain.connect(this.context.destination);
       void this.loadRecordings(this.context);
     }
     if (this.context.state === 'suspended') void this.context.resume();
-  }
-
-  volume(channel: VolumeChannel): number {
-    return this.volumes[channel];
-  }
-
-  setVolume(channel: VolumeChannel, value: number): void {
-    this.volumes[channel] = Math.min(1, Math.max(0, value));
-    if (channel === 'effects' && this.effectsGain) this.effectsGain.gain.value = this.volumes.effects;
   }
 
   play(effect: EffectId): void {
@@ -104,7 +92,7 @@ export class AudioManager {
   updateMusic(): void {
     const context = this.context;
     const output = this.effectsGain;
-    if (!this.musicOn || !context || !output || context.state !== 'running' || this.volumes.music <= 0) return;
+    if (!this.musicOn || !context || !output || context.state !== 'running') return;
     const eighth = 60 / MUSIC.tempo / 2;
     if (this.musicTime < context.currentTime) this.musicTime = context.currentTime;
     while (this.musicTime < context.currentTime + MUSIC.lookAhead) {
@@ -123,7 +111,7 @@ export class AudioManager {
     const envelope = context.createGain();
     oscillator.type = 'triangle';
     oscillator.frequency.value = MUSIC.root * Math.pow(2, semitones / 12);
-    const peak = MUSIC.gain * level * (this.volumes.music / Math.max(0.01, this.volumes.effects));
+    const peak = MUSIC.gain * level * (AUDIO.volumes.music / AUDIO.volumes.effects);
     envelope.gain.setValueAtTime(0, start);
     envelope.gain.linearRampToValueAtTime(peak, start + 0.02);
     envelope.gain.exponentialRampToValueAtTime(0.0005, start + MUSIC.noteLength);
@@ -134,7 +122,7 @@ export class AudioManager {
 
   private running(): AudioContext | null {
     const context = this.context;
-    return context && context.state === 'running' && this.volumes.effects > 0 ? context : null;
+    return context && context.state === 'running' ? context : null;
   }
 
   private engineFor(context: AudioContext, vehicle: VehicleId): Engine {

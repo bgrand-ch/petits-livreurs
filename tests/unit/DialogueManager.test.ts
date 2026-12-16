@@ -75,14 +75,11 @@ describe('DialogueManager', () => {
     expect(player.played).toEqual([LINES.findIceCreamSign]);
   });
 
-  it('stays silent when disabled and stops on pause', () => {
+  it('stops at once on pause', () => {
     const { player, dialogue } = setup();
     dialogue.say('lionHello');
     dialogue.stop();
     expect(player.speaking).toBe(false);
-    dialogue.setEnabled(false);
-    dialogue.say('letsGo', true);
-    expect(player.played).toEqual([LINES.lionHello]);
   });
 
   it('names a menu choice once the selection rests, cutting what was said; scrolling stays quiet', () => {
