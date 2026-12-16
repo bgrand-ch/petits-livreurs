@@ -154,6 +154,7 @@ Demande du 15/12/2026 : « Packs CC0, applique tout », puis « packs first » (
 - [x] Passage à niveau : train deux fois plus lent, qui siffle deux fois ; la camionnette repart dès que la route est libre
 - [x] Station de lavage reconnaissable : parois vitrées, auvents rayés le long de la route, brosses à poils, flacon de savon, poussin sur son éponge (animations inchangées)
 - [x] Carnet plus calme : une seule animation par appui (la case choisie se lève), la sélection va jusqu'au bord de la rangée avant de la faire défiler
+- [x] Album complet : le « ? » disparaît une fois les 12 animaux rencontrés (les commerçants, absents de l'album, étaient comptés par erreur)
 - [ ] Essais avec de vraies manettes PlayStation et Nintendo
 - [ ] Musique douce optionnelle, réglages de volume
 - [ ] A7 Coin parent caché (Start 3 s)
